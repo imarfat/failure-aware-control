@@ -1,0 +1,79 @@
+{
+  "policies": "runs/policy-gpu",
+  "dynamics": "runs/dynamics-gpu",
+  "warmup": 6999,
+  "calibration": {
+    "start": 7000,
+    "count": 40
+  },
+  "validation": {
+    "start": 8000,
+    "count": 12
+  },
+  "test": {
+    "start": 9000,
+    "count": 100
+  },
+  "reference": {
+    "seeds": [
+      42
+    ]
+  },
+  "full": {
+    "seeds": [
+      42,
+      43,
+      44
+    ]
+  },
+  "simulation": {
+    "task": {
+      "horizon": 50,
+      "min_distance": 0.08,
+      "max_distance": 0.18,
+      "tolerance": 0.03,
+      "hold": 5,
+      "camera_distance": 0.78
+    },
+    "disturbance": {
+      "first": 15,
+      "last": 25,
+      "shift": 0.04,
+      "duration": 3,
+      "mask": 12
+    },
+    "training": {
+      "seed": 42,
+      "epochs": 30,
+      "batch_size": 32,
+      "lr": 0.0003,
+      "weight_decay": 0.0001,
+      "patience": 5
+    }
+  },
+  "profile": "full",
+  "fits": [
+    42,
+    43,
+    44
+  ],
+  "hashes": {
+    "runs/encoder-42/best.pt": "bc62087804c497108c9059d6dbd241888b39792c0d6c29957645a177bf4c9f27",
+    "runs/policy-gpu/run.json": "1857e3d24633fbd1cc0167389704718a56665a22ff76600446aa9200e42bd0fb",
+    "runs/dynamics-gpu/run.json": "1c5122d58a3110771032b40aceff291f725dcc19e10a84e05e543b20e0790d5e",
+    "runs/policy-gpu/s42-h8/best.pt": "6fda70b3476436aed9c98e4df925821e7398d6bb95dace76117d6db8b95b19c4",
+    "runs/policy-gpu/s42-h1/best.pt": "99a2a08806437ba6b9ebe36ff0712fb2fb88da66a2f26bf6b5c578612eb4b61c",
+    "runs/policy-gpu/s43-h1/best.pt": "40d92b8a189067cf225aad4b4d23a3092287fd6a17788407a62bf9c3f63c032a",
+    "runs/policy-gpu/s43-h8/best.pt": "20c844bf475a588f1f66ee2d6dee01536c9808315c55f0d8a66ff786816d4f29",
+    "runs/policy-gpu/s44-h1/best.pt": "1b044e55c85c437813ea21eef2d7fc6d66eeb0261769935f8b918ed4ec0afc3b",
+    "runs/policy-gpu/s44-h8/best.pt": "a6d68a75cbf0a3ab0ec1e238109ecf6cef35ce32f931f438b59c4f3cd9f3382c",
+    "runs/dynamics-gpu/model-101/best.pt": "83988739d4113662a2fbb5a48b0cd9c59464ad67508a08d1e4a8eb1216a10272",
+    "runs/dynamics-gpu/model-202/best.pt": "aa191e9a61eeb634b71a7fa0378741f84c13fe8ec015ecaed986a1b6df65ac41",
+    "runs/dynamics-gpu/model-303/best.pt": "6d2a20a6e1a461e419e3e2bf459128437d91a529ff327afcaae679f202485d0c"
+  },
+  "runtime": {
+    "device": "cpu",
+    "torch": "2.11.0+cu128",
+    "threads": 1
+  }
+}

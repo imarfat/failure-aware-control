@@ -1,0 +1,402 @@
+{
+  "cases": {
+    "clean": [
+      9000,
+      9001,
+      9002,
+      9003,
+      9004,
+      9005,
+      9006,
+      9007,
+      9008,
+      9009,
+      9010,
+      9011
+    ],
+    "shift": [
+      9002,
+      9004,
+      9005,
+      9012,
+      9013,
+      9014,
+      9017,
+      9018,
+      9020,
+      9021,
+      9022,
+      9029
+    ],
+    "loss": [
+      9000,
+      9001,
+      9002,
+      9003,
+      9004,
+      9005,
+      9006,
+      9007,
+      9008,
+      9009,
+      9010,
+      9011
+    ],
+    "occlusion": [
+      9000,
+      9001,
+      9002,
+      9003,
+      9004,
+      9005,
+      9006,
+      9007,
+      9008,
+      9009,
+      9010,
+      9011
+    ]
+  },
+  "source_device": "cpu",
+  "threshold": 3.0,
+  "budget_ms": 35.57421444454829,
+  "devices": {
+    "cpu": {
+      "runtime": {
+        "device": "cpu",
+        "torch": "2.11.0+cu128",
+        "threads": 1
+      },
+      "conditions": {
+        "clean": {
+          "BC": {
+            "inference_ms": 19.436059277777776,
+            "mean_ms": 0.38872118555555557,
+            "p95_ms": 0.4040945,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 50.0
+          },
+          "Chunk-8": {
+            "inference_ms": 4.831903583333332,
+            "mean_ms": 0.09663807166666667,
+            "p95_ms": 0.39278854999999996,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 7.0
+          },
+          "Chunk-4": {
+            "inference_ms": 9.111868111111113,
+            "mean_ms": 0.1822373622222222,
+            "p95_ms": 0.39541645,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 13.0
+          },
+          "Chunk-2": {
+            "inference_ms": 17.910237805555553,
+            "mean_ms": 0.3582047561111111,
+            "p95_ms": 0.39709255000000004,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 25.0
+          },
+          "Chunk-1": {
+            "inference_ms": 19.48088836111111,
+            "mean_ms": 0.3896177672222222,
+            "p95_ms": 0.40644199999999997,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 50.0
+          },
+          "Adaptive": {
+            "inference_ms": 25.355061444444445,
+            "mean_ms": 0.507101228888889,
+            "p95_ms": 1.48620055,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 7.361111111111111
+          },
+          "No-error": {
+            "inference_ms": 25.346496972222226,
+            "mean_ms": 0.5069299394444444,
+            "p95_ms": 1.48683505,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 7.361111111111111
+          },
+          "No-spread": {
+            "inference_ms": 25.3447685,
+            "mean_ms": 0.50689537,
+            "p95_ms": 1.48323395,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 7.361111111111111
+          },
+          "No-stall": {
+            "inference_ms": 24.951762583333338,
+            "mean_ms": 0.4990352516666667,
+            "p95_ms": 1.486391,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 7.0
+          },
+          "Error-only": {
+            "inference_ms": 24.885808083333334,
+            "mean_ms": 0.4977161616666666,
+            "p95_ms": 1.4848445,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 7.0
+          }
+        },
+        "shift": {
+          "BC": {
+            "inference_ms": 19.35039875,
+            "mean_ms": 0.38700797499999995,
+            "p95_ms": 0.40513555,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 50.0
+          },
+          "Chunk-8": {
+            "inference_ms": 4.823837166666667,
+            "mean_ms": 0.09647674333333334,
+            "p95_ms": 0.39209605000000003,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 7.0
+          },
+          "Chunk-4": {
+            "inference_ms": 9.070786333333334,
+            "mean_ms": 0.18141572666666667,
+            "p95_ms": 0.393495,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 13.0
+          },
+          "Chunk-2": {
+            "inference_ms": 17.797026833333334,
+            "mean_ms": 0.35594053666666664,
+            "p95_ms": 0.394416,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 25.0
+          },
+          "Chunk-1": {
+            "inference_ms": 19.389871361111112,
+            "mean_ms": 0.38779742722222227,
+            "p95_ms": 0.4085025,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 50.0
+          },
+          "Adaptive": {
+            "inference_ms": 26.039506916666667,
+            "mean_ms": 0.5207901383333334,
+            "p95_ms": 1.48347255,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 8.0
+          },
+          "No-error": {
+            "inference_ms": 25.933906361111113,
+            "mean_ms": 0.5186781272222222,
+            "p95_ms": 1.48617255,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 7.861111111111111
+          },
+          "No-spread": {
+            "inference_ms": 26.07134825,
+            "mean_ms": 0.5214269650000001,
+            "p95_ms": 1.48701005,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 8.0
+          },
+          "No-stall": {
+            "inference_ms": 25.142571805555555,
+            "mean_ms": 0.5028514361111112,
+            "p95_ms": 1.4866300000000001,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 7.138888888888889
+          },
+          "Error-only": {
+            "inference_ms": 25.062956083333333,
+            "mean_ms": 0.5012591216666666,
+            "p95_ms": 1.48547345,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 7.138888888888889
+          }
+        },
+        "loss": {
+          "BC": {
+            "inference_ms": 19.329665638888887,
+            "mean_ms": 0.38659331277777775,
+            "p95_ms": 0.40895955,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 50.0
+          },
+          "Chunk-8": {
+            "inference_ms": 4.813379805555555,
+            "mean_ms": 0.09626759611111112,
+            "p95_ms": 0.39071,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 7.0
+          },
+          "Chunk-4": {
+            "inference_ms": 9.03912622222222,
+            "mean_ms": 0.18078252444444445,
+            "p95_ms": 0.3923415,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 13.0
+          },
+          "Chunk-2": {
+            "inference_ms": 17.76673775,
+            "mean_ms": 0.35533475499999995,
+            "p95_ms": 0.396244,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 25.0
+          },
+          "Chunk-1": {
+            "inference_ms": 19.292055861111113,
+            "mean_ms": 0.3858411172222222,
+            "p95_ms": 0.4049745,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 50.0
+          },
+          "Adaptive": {
+            "inference_ms": 26.424481277777776,
+            "mean_ms": 0.5284896255555556,
+            "p95_ms": 1.483021,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 8.333333333333334
+          },
+          "No-error": {
+            "inference_ms": 26.344228138888887,
+            "mean_ms": 0.5268845627777777,
+            "p95_ms": 1.4868999999999999,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 8.222222222222221
+          },
+          "No-spread": {
+            "inference_ms": 26.364828000000003,
+            "mean_ms": 0.52729656,
+            "p95_ms": 1.4839940500000002,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 8.333333333333334
+          },
+          "No-stall": {
+            "inference_ms": 24.887287166666667,
+            "mean_ms": 0.4977457433333334,
+            "p95_ms": 1.4841605,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 7.0
+          },
+          "Error-only": {
+            "inference_ms": 24.928735111111113,
+            "mean_ms": 0.49857470222222217,
+            "p95_ms": 1.4850745,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 7.0
+          }
+        },
+        "occlusion": {
+          "BC": {
+            "inference_ms": 19.35190688888889,
+            "mean_ms": 0.38703813777777785,
+            "p95_ms": 0.4090825,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 50.0
+          },
+          "Chunk-8": {
+            "inference_ms": 4.802066833333335,
+            "mean_ms": 0.09604133666666669,
+            "p95_ms": 0.38968055,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 7.0
+          },
+          "Chunk-4": {
+            "inference_ms": 9.026362472222223,
+            "mean_ms": 0.18052724944444443,
+            "p95_ms": 0.3917935,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 13.0
+          },
+          "Chunk-2": {
+            "inference_ms": 17.756858944444446,
+            "mean_ms": 0.3551371788888889,
+            "p95_ms": 0.3947905,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 25.0
+          },
+          "Chunk-1": {
+            "inference_ms": 19.296883888888892,
+            "mean_ms": 0.3859376777777778,
+            "p95_ms": 0.40412745,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 50.0
+          },
+          "Adaptive": {
+            "inference_ms": 26.107504916666667,
+            "mean_ms": 0.5221500983333334,
+            "p95_ms": 1.4819630499999998,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 8.11111111111111
+          },
+          "No-error": {
+            "inference_ms": 25.24042722222222,
+            "mean_ms": 0.5048085444444445,
+            "p95_ms": 1.48392,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 7.277777777777778
+          },
+          "No-spread": {
+            "inference_ms": 26.01678286111111,
+            "mean_ms": 0.5203356572222222,
+            "p95_ms": 1.480844,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 8.055555555555555
+          },
+          "No-stall": {
+            "inference_ms": 25.97198752777778,
+            "mean_ms": 0.5194397505555556,
+            "p95_ms": 1.48358005,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 7.944444444444445
+          },
+          "Error-only": {
+            "inference_ms": 25.841402000000002,
+            "mean_ms": 0.51682804,
+            "p95_ms": 1.48127405,
+            "misses": 0,
+            "episodes": 36,
+            "calls": 7.888888888888889
+          }
+        }
+      }
+    }
+  }
+}
