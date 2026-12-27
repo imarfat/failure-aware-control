@@ -1,0 +1,23 @@
+# The same GPU-trained checkpoints serve all deployment devices.
+policies = "runs/policy-gpu"
+dynamics = "runs/dynamics-gpu"
+warmup = 6999
+
+# Disjoint simulator resets. Selection ends before the first test episode.
+[calibration]
+start = 7000
+count = 40
+
+[validation]
+start = 8000
+count = 12
+
+[test]
+start = 9000
+count = 100
+
+[reference]
+seeds = [42]
+
+[full]
+seeds = [42, 43, 44]

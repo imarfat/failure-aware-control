@@ -95,6 +95,11 @@ class Controller:
         self.device = policy.mean.device
         self.reset()
 
+    @property
+    def discarded(self):
+        # Exclude the unused suffix at episode termination.
+        return (self.policy.horizon - self.interval) * max(0, self.calls - 1)
+
     def reset(self):
         self.previous = self.queue = None
         self.calls = self.encodes = 0

@@ -55,8 +55,7 @@ def rollout(env, cfg, controller, seed, kind, record=False):
     result = dict(seed=seed, kind=kind, valid=bool(valid), success=bool(success),
                   final_mm=float(distance[-1] * 1000), calls=controller.calls,
                   encodes=controller.encodes, k=event.k, contact=bool(at_contact),
-                  discarded=(controller.policy.horizon - controller.interval) *
-                  (controller.calls - 1), timing=np.asarray(timing) * 1000)
+                  discarded=controller.discarded, timing=np.asarray(timing) * 1000)
     if record:
         result.update(rgb=np.stack(frames), block=blocks, grip=np.array(grips),
                       goal=env.goal, applied=np.array(actions), distance=distance,
