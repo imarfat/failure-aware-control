@@ -1,0 +1,14 @@
+# The pulse acts at the block centre for one 40 ms command.
+force_n = 50.0
+forward_seed = 101
+probe = { start = 14000, count = 24 }
+train = { start = 15000, count = 480 }
+holdout = { start = 16000, count = 60 }
+pilot = { start = 17000, count = 12 }
+test = { start = 18000, count = 100 }
+
+[fit]
+epochs = 12
+learning_rate = 0.0001
+batch_size = 128
+correction_fraction = 0.35
