@@ -1,4 +1,4 @@
-# Failure-Aware World-Action Model for Robotic Manipulation
+# Failure-Aware WAM for Robotic Manipulation
 
 A robotic manipulation framework investigating adaptive action replanning under physical disturbances. The system combines visual state estimation, learned action chunking and action-conditioned forward dynamics to predict the physical consequences of planned movements in MuJoCo.
 
