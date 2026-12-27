@@ -1412,6 +1412,119 @@ cost constraint did not yield a recovery advantage. Replay timing
 excludes rendering and physics and cannot replace the serial
 closed-loop measurements used to determine eligibility.
 
+\section{Recovery from a Lateral Force Pulse}\label{sec:recovery}
+
+\subsection{Physical Intervention}
+
+Translating the block by \(40\mm\) created a gripper overlap in
+362 of 3300 displacement trials. Replaying the invalid placements
+identified 60 left-finger, 106 right-finger and 196 two-finger
+overlaps. Only 98 followed a recorded gripper contact. The shared
+exclusion rule removed 57 of the 100 starts.
+
+Let \(d=(g-b_0)/\|g-b_0\|_2\) and \(n=\sigma(-d_y,d_x)\), where the
+reset determines the sign \(\sigma\in\{-1,1\}\) and command index
+\(k\in\{15,\ldots,25\}\). Apply a planar force at the centre of mass,
+\[
+ F_t=50\,n\,\mathbf{1}\{t=k\}\ \mathrm{N},\qquad
+ J=\Delta t F_k=2\,n\ \mathrm{N\,s}.
+\]
+The force acts for all twenty \(2\ms\) substeps of the command.
+MuJoCo integrates the motion with friction and robot contact. The
+first affected observation is \(k+1\). On 24 separate starts with
+the gripper raised, the median projected displacement
+\(n^\top(b_{k+8}-b_k)\) was \(40.74\mm\), with range
+\(27.95\)--\(53.13\mm\). A common impulse permits different travel
+distances under different controllers.
+
+\subsection{Learning from Failed Pushes}
+
+The source controller uses dense monitoring and forward model 101.
+Let \(S\) denote final success and \(\mathcal R\) the set of actual
+plan renewal ticks, including interruptions. For a failed source
+trajectory, replay the applied commands up to
+\[
+ \tau=\min\{t\in\mathcal R:t\ge k+1\}.
+\]
+The expert then acts from the reproduced state until the original
+horizon. If the expert achieves the final hold, the state at each
+\(t\ge\tau\) receives the next eight expert commands as targets,
+masked at the end of the episode. The observation at \(\tau-1\)
+supplies the displacement component of \(z_\tau\). No source
+command contributes to the target sequence.
+
+\begin{example}{Handoff at a Scheduled Renewal}
+For a pulse on command 21, the first affected observation is 22.
+If the active plan started at 16 and no alarm occurs, the expert
+takes over at tick 24. Observations 23 and 24 determine its first
+input. The remaining 26 commands supply 26 training examples, of
+which the last seven have fewer than eight valid targets.
+\end{example}
+
+On 480 collection starts the source failed 366 times. The expert
+recovered 329 of those pushes, yielding 9127 corrective labels.
+A distinct set of 60 starts supplied 1078 held-out labels from
+40 successful corrections. This selection favors states recoverable
+by the expert within the remaining time.
+
+Each policy retains the original architecture and normalization.
+A fine-tuning batch contains 83 original and 45 corrective examples.
+The continuation control substitutes 45 original examples for the
+corrective examples. Both use 334 updates per epoch for 12 epochs.
+Selection minimizes \(0.65L_{\rm original}+0.35L_{\rm correction}\)
+on held-out demonstrations. Mean corrective absolute error across
+three policies fell from \(0.0840\) to \(0.0729\) with the mixture
+and to \(0.0808\) with continued training on the original data.
+
+\subsection{Paired Force Trials}
+
+On 12 pilot starts, the dense parent, continuation and recovery
+policies achieved respectively 3, 6 and 9 final holds after the
+force pulse in 36 trials each. The corresponding clean counts were
+20, 21 and 18. The paired test uses 100 distinct starts
+(18000--18099), three policy seeds and two conditions. All 4200
+episodes entered the comparison. The dense controllers share
+the same residual scales and multiplier. Timing uses 36 one-thread
+CPU replays per controller after a pulse.
+
+\begin{center}
+\small
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Control & Policy & Clean & Pulse & Any hold & Time (ms)\\
+\midrule
+Dense & Parent & 193 & 61 & 62 & 21.36\\
+Dense & Continued & 212 & 64 & 64 & 21.56\\
+Dense & Recovery & 178 & 83 & 85 & 21.30\\
+Every four & Parent & 226 & 48 & 50 & 9.90\\
+Every four & Recovery & 227 & 71 & 77 & 9.95\\
+Continuous & Parent & 157 & 81 & 93 & 20.97\\
+Continuous & Recovery & 190 & 105 & 126 & 21.23\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Clean and pulse counts require a final hold. Any hold counts five
+consecutive in-goal observations beginning at or after \(k+1\).
+Each column of counts has denominator 300. Under dense monitoring,
+46 parent failures became successes and 24 successes became failures.
+The paired difference was
+\[
+ 100(46-24)/300=7.33\ \text{percentage points},
+ \qquad \mathrm{CI}_{95\%}=[1.00,13.33].
+\]
+The interval resamples entire resets. Compared with the continuation
+control, the recovery policy gained \(6.33\) points after the pulse
+with interval \([0.33,12.34]\), but lost \(11.33\) points on clean
+starts with interval \([-16.00,-6.67]\).
+
+For the dense recovery policy the 10th and 90th percentiles of
+\(n^\top(b_{k+4}-b_k)\) were \(1.90\mm\) and \(57.06\mm\).
+A successful trial may involve little movement under the force,
+or an active correction after displacement. Continuous replanning
+gave the highest observed post-pulse final success. The dense
+single-model controller had similar measured inference cost.
+
 \section{Computational Requirements}
 
 The GPU benchmarks for the encoder and policies used an AMD Ryzen 7 6800H, approximately 14 GiB of

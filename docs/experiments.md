@@ -2,9 +2,9 @@
 
 The experiments measure expert execution, visual localization, closed-loop policy performance, offline action-conditioned prediction and adaptive replanning. The policy and forward-model benchmarks use different reset seeds and intervention schedules. Their sample counts refer to separate comparisons.
 
-**Reproduction** · [Environment](#runtime-environment) · [Demonstrations](#demonstration-generation) · [Encoder](#visual-encoder-training) · [Policies](#policy-training-and-evaluation) · [Forward dynamics](#forward-dynamics) · [Adaptive control](#adaptive-control) · [Sparse monitoring](#sparse-residual-monitoring)
+**Reproduction** · [Environment](#runtime-environment) · [Demonstrations](#demonstration-generation) · [Encoder](#visual-encoder-training) · [Policies](#policy-training-and-evaluation) · [Forward dynamics](#forward-dynamics) · [Adaptive control](#adaptive-control) · [Sparse monitoring](#sparse-residual-monitoring) · [Recovery training](#recovery-aware-policy-training)
 
-**Results** · [Scripted expert](#scripted-expert-results) · [Encoder](#encoder-results) · [GPU policies](#gpu-policy-benchmark) · [CPU policies](#cpu-policy-reference) · [Forecasts](#physical-prediction-errors) · [Replanning](#adaptive-control-results) · [CPU and CUDA](#paired-deployment-latency) · [Efficiency comparison](#efficiency-comparison)
+**Results** · [Scripted expert](#scripted-expert-results) · [Encoder](#encoder-results) · [GPU policies](#gpu-policy-benchmark) · [CPU policies](#cpu-policy-reference) · [Forecasts](#physical-prediction-errors) · [Replanning](#adaptive-control-results) · [CPU and CUDA](#paired-deployment-latency) · [Efficiency comparison](#efficiency-comparison) · [Force trials](#force-pulse-results)
 
 ## GPU policy benchmark
 
@@ -552,3 +552,107 @@ The left panel uses continuous replanning. The right panel shows the combined co
 On reset 13068 the combined controller discarded six commands at tick 18 and finished 26.57 mm from the goal. On reset 13004 it first interrupted at tick 18 after a shift at tick 17 and finished 141.40 mm away. Different action schedules can change the state before the disturbance. The examples cannot isolate a causal effect of one tick of delay.
 
 [Matched outcomes and paired intervals](efficient-cpu/results.json) · [CPU timing](efficient-cpu/latency.json) · [Replay metadata](efficient-cpu/examples.json)
+
+## Recovery-aware policy training
+
+### Physical intervention
+
+Replaying the 362 invalid translations from 3,300 prior displacement trials reproduced 60 overlaps with the left finger, 106 with the right and 196 with both. Only 98 followed a recorded gripper contact. Moving the block instantaneously could therefore create collisions even from a contact-free state. Excluding a reset whenever any policy or controller encountered an overlap removed 57 of 100 resets.
+
+The force experiment applies a horizontal 50 N load at the block centre for one 40 ms command, or 20 physics substeps. The onset and sign use the same seeded sampling rule as the translation experiment. The direction is perpendicular to the initial block-to-goal vector. The simulator restores the previous external load after the step. It never writes a new block pose during these trials.
+
+A force sweep on 24 free-slide resets compared 50, 51, 52 and 58 N. The corresponding median displacements after eight commands were 40.74, 42.25, 44.24 and 57.20 mm. The selected 50 N pulse gave a range of 27.95–53.13 mm. It matches the earlier 40 mm scale approximately in free sliding. Friction, initial motion and gripper contact affect realized displacement. Success rates from these two disturbance protocols are not directly comparable.
+
+All trials retain the original table bounds, 50-command horizon and 30 mm final five-observation hold. Leaving the table counts as failure. Invalid clocks, solver warnings or nonfinite states stop the run. The scoring pass verifies common starts and force vectors across controllers, plus identical block trajectories through observation *k* for each clean and force pair. A force on command *k* first affects observation *k* + 1. Detection and recovery clocks start at that observation. The recorded lateral motion projects the block displacement from *k* to *k* + 4 onto the force direction.
+
+[Intervention measurements and collision audit](recovery-cpu/protocol.json)
+
+### Corrective demonstrations
+
+| Partition | Reset seeds | Use |
+| --- | --- | --- |
+| Free slide | 14000–14023 | Select a force magnitude with the gripper raised |
+| Collection | 15000–15479 | Generate training corrections |
+| Held-out corrections | 16000–16059 | Score checkpoint candidates |
+| Pilot | 17000–17011 | Check closed-loop performance before testing |
+| Test | 18000–18099 | Final paired comparison |
+
+Each collection reset uses one frozen policy in rotation across seeds 42–44. The controller monitors every frame with forward model 101, using the original dense single-model residual scales and multiplier 3. After a failed episode, the simulator replays its commands and pulse up to the first actual interruption or scheduled renewal following the force. Replay checks the block, gripper and goal positions within 10 nm and the force components within 10⁻⁸ N. The camera frame must match exactly. The geometric expert takes over at that state with the remaining episode time.
+
+Only successful expert suffixes supply action labels. The preceding image and gripper position supply one-tick velocity context. Failed actions remain in the local traces for replay. The controller never receives simulator block coordinates or disturbance timing.
+
+| Split | Source pushes | Failed pushes | Expert recoveries | Action labels |
+| --- | ---: | ---: | ---: | ---: |
+| Training | 480 | 366 | 329 | 9,127 |
+| Holdout | 60 | 49 | 40 | 1,078 |
+
+Successful corrections represent the subset recoverable by this expert within the remaining time. The 37 unsuccessful training corrections supply no targets. The three policy copies share the pooled correction set.
+
+### Fine-tuning and pilot
+
+Each 21,272-parameter policy starts from its own frozen eight-command checkpoint. The network, normalization buffers, encoder and forward model remain unchanged in structure. AdamW uses a learning rate of 0.0001 and weight decay of 0.0001 for 12 epochs. Each batch contains 83 examples from the original 27,650 labels and 45 sampled corrective examples. The continuation control replaces those 45 examples with draws from the original data. Both fits use 334 updates per epoch, the same optimizer settings and the same checkpoint criterion.
+
+Selection minimizes 0.65 times the original validation loss plus 0.35 times the corrective holdout loss. Each term is the masked mean absolute error on normalized action coordinates. Both variants selected epoch 12 for all three seeds. The three recovery fits took 11.19 seconds on one CPU thread after feature extraction. Mean held-out corrective error was 0.0840 for the parent, 0.0808 for continued training and 0.0729 for the recovery mixture. Original validation errors were 0.0436, 0.0400 and 0.0406 respectively.
+
+![Mean held-out errors with minimum and maximum across three seeds](recovery-cpu/curves.png)
+
+In the dense pilot, the parent, continuation and recovery policies achieved 3, 6 and 9 final holds after the pulse, respectively, out of 36. Clean counts were 20, 21 and 18. The continuation control isolates the effect of replacing original training examples with corrections under the same optimization budget. It uses corrective holdout loss in selection but receives no corrective gradients.
+
+[Collection](recovery-cpu/collection.json) · [Frozen inputs](recovery-cpu/manifest.json) · [Recovery training](recovery-cpu/training.json) · [Continuation training](recovery-cpu/continued.json) · [Pilot](recovery-cpu/pilot.json)
+
+### Reproduction
+
+The commands reuse the original demonstrations in `data/encoder-v1` and frozen GPU-trained checkpoints. The legacy overlap audit also reads `runs/efficient-full` when its traces are available. Each command runs from the project root.
+
+```bash
+bash scripts/recovery.sh probe cpu
+bash scripts/recovery.sh collect cpu
+bash scripts/recovery.sh train cpu
+bash scripts/recovery.sh control cpu
+bash scripts/recovery.sh pilot cpu
+bash scripts/recovery.sh test cpu
+bash scripts/recovery.sh report cpu
+```
+
+The measured runs use `runs/recovery-cpu`. Use a new `WAM_SUFFIX` for repeated experiments. Repeating collection or evaluation resumes completed traces. The pilot and test lock files record the hashes of the model summaries and configuration. Training creates separate policy directories and refuses to replace existing weights. To fine-tune locally on CUDA, use `cuda` as the second argument throughout. This creates a separate run. Collection, simulation and serial deployment timing use CPU in both configurations.
+
+### Force pulse results
+
+All 4,200 trials passed the simulator and matching checks. The comparison covers 100 unseen resets × three policy seeds × two conditions × seven controller and policy combinations. Dense monitoring encodes every frame and compares the camera estimate with the forecast from model 101 at ages 2–7. The detector uses the same fixed thresholds for all three dense policies. Four-command and continuous replanning use the same action checkpoints without a detector.
+
+![Final hold success on all matched starts](recovery-cpu/benchmark.png)
+
+Clean and pulse columns count final holds. Recovery counts any qualifying hold from the first affected observation, including holds that begin immediately. Median recovery times include only recovered trials. The timing columns cover one-thread CPU replays of the first 12 pulse resets per seed, excluding rendering and physics.
+
+| Controller and policy | Clean /300 | Pulse /300 | Recovered /300 | Median recovery ms | CPU ms/episode | p95 ms/tick |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dense, parent | 193 | 61 | 62 | 80 | 21.36 | 0.83 |
+| Dense, continued | 212 | 64 | 64 | 80 | 21.56 | 0.85 |
+| Dense, recovery | 178 | 83 | 85 | 400 | 21.30 | 0.84 |
+| Every 4, parent | 226 | 48 | 50 | 60 | 9.90 | 0.44 |
+| Every 4, recovery | 227 | 71 | 77 | 320 | 9.95 | 0.45 |
+| Continuous, parent | 157 | 81 | 93 | 320 | 20.97 | 0.48 |
+| Continuous, recovery | 190 | 105 | 126 | 540 | 21.23 | 0.49 |
+
+The table below gives differences in post-pulse final success. The 95% intervals resample complete resets 2,000 times after averaging across the three policy seeds. Gains and losses count matched outcomes that changed relative to the comparator.
+
+| Recovery policy compared with | Gains | Losses | Difference (points) | Paired 95% interval |
+| --- | ---: | ---: | ---: | ---: |
+| Dense parent | 46 | 24 | +7.33 | +1.00 to +13.33 |
+| Dense continuation | 45 | 26 | +6.33 | +0.33 to +12.34 |
+| Four-command parent | 44 | 21 | +7.67 | +2.00 to +13.67 |
+| Continuous parent | 61 | 37 | +8.00 | +1.67 to +15.00 |
+
+The dense policy's clean success difference was −5.00 points against its parent (−10.00 to +0.33) and −11.33 points against continued training (−16.00 to −6.67). Its post-pulse holds by seed changed from 22, 18 and 21 to 34, 28 and 21. Median final distance after the pulse fell from 54.01 to 42.70 mm. These comparisons condition on the three fitted policies.
+
+The dense recovery policy interrupted 20 of 2,109 clean plans and detected 142 of 300 pulses within four observations, with median delay 40 ms. The parent interrupted 27 of 2,111 clean plans and detected 132 pulses. The recovery policy's 10th, 50th and 90th percentiles of signed lateral travel over four commands were 1.90, 35.34 and 57.06 mm. Contact can limit movement. A post-pulse hold can reflect resistance to the force or a corrective action. Median times among recoveries therefore compare different subsets of trials.
+
+Continuous replanning achieved the highest post-pulse final success with the recovery policy (35.0%). Four-command replanning had the highest clean success (75.7%) and lowest measured inference cost among the recovery policies. The dense recovery controller showed no CPU cost advantage over continuous replanning. No timed replay tick exceeded 40 ms.
+
+| Parent fails, recovery policy succeeds | Parent succeeds, recovery policy fails |
+| --- | --- |
+| ![Matched gain under dense monitoring](recovery-cpu/pulse-gain.gif) | ![Matched regression under dense monitoring](recovery-cpu/pulse-loss.gif) |
+
+Each replay uses the lowest reset and then lowest policy seed with the indicated change in final outcome. The renderer reapplies the force and checks the recorded gripper and block positions to 1 μm. The pulse is identical within a pair. The policies can reach different states before it acts.
+
+[Matched scores](recovery-cpu/test.json) · [CPU timing](recovery-cpu/latency.json) · [Replay metadata](recovery-cpu/examples.json) · [Test lock](recovery-cpu/test-lock.json)

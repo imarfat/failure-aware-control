@@ -23,7 +23,7 @@ The Fetch robotic arm operates at 25 Hz using 64 × 64 RGB observations, gripper
 
 The reference adaptive controller compares each camera estimate with the forecast for that step. A large prediction error, high ensemble disagreement or a stalled push can interrupt the sequence. A replacement starts from the latest observation.
 
-The single-model variant uses one of the three trained forward models. It evaluates 172,255 distinct network parameters and skips selected encoder calls between plan renewals.
+The single-model variant uses 172,255 distinct network parameters. Dense monitoring encodes every frame. Sparse monitoring skips selected encoder calls between plan renewals.
 
 ## Experimental results
 
@@ -34,6 +34,16 @@ The single-model variant uses one of the three trained forward models. It evalua
 | GPU-trained dynamics prediction error | 3.85 mm |
 | Prediction error reduction over stationary baseline | 67.9% |
 | CPU ensemble inference latency | 1.00 ms |
+
+### Learning from failed pushes
+
+A geometric expert took over at the first plan renewal after a lateral force pulse in failed policy rollouts. It recovered 329 of 366 training failures. Fine-tuning used the resulting 9,127 corrective labels alongside the original demonstrations.
+
+With dense monitoring and one forward model, final success after a pulse rose from **20.3% to 27.7%**. An equal number of updates on the original data alone reached 21.3%. Clean success fell from 64.3% to 59.3%. Continuous replanning with the recovery policy achieved the highest post-pulse success (35.0%) at a similar inference cost.
+
+The simulator applied 50 N for 40 ms and resolved contact throughout. All 4,200 trials were retained. The earlier displacement benchmarks below moved the block directly and used a different set of resets.
+
+[Matched results](docs/experiments.md#force-pulse-results) · [Training curves](docs/recovery-cpu/curves.png) · [Successful correction](docs/recovery-cpu/pulse-gain.gif) · [Regression](docs/recovery-cpu/pulse-loss.gif)
 
 ### Sparse residual monitoring
 
@@ -78,7 +88,7 @@ These endpoint measurements use the CPU reference ensemble.
 
 Visual occlusion substantially degrades localization accuracy. Ensemble disagreement provides information about forecast difficulty but cannot independently detect unexpected disturbances or shared perception errors.
 
-The experiments cover simulated planar pushing. The stall rule contributed to 263 of 273 clean interruptions. Removing it reduced the clean interruption rate from 12.15% to 0.43% of plans. The observed recovery rates depend on the exclusion of physically invalid shifts.
+The experiments cover simulated planar pushing. The stall rule contributed to 263 of 273 clean interruptions. Removing it reduced the clean interruption rate from 12.15% to 0.43% of plans. The earlier translation benchmarks exclude physically invalid shifts. In the force benchmark, the same impulse can produce different travel distances depending on contact.
 
 ## Reproduction
 
@@ -122,3 +132,6 @@ bash scripts/efficient.sh validate
 bash scripts/efficient.sh trials
 bash scripts/efficient.sh report
 ```
+
+
+The [recovery training guide](docs/experiments.md#recovery-aware-policy-training) covers corrective demonstration collection, matched fine-tuning, pilot validation and the force benchmark.
