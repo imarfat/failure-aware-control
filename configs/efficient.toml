@@ -1,0 +1,15 @@
+# CPU deployment with the same frozen checkpoints as the original adaptive benchmark.
+warmup = 9999
+forward_seed = 101
+monitor_ages = [2, 4, 6]
+multipliers = [1.0, 1.5, 2.0, 3.0]
+clean_limit = 0.02
+
+[pilot]
+calibration = { start = 10000, count = 8 }
+validation = { start = 10100, count = 6 }
+
+[full]
+calibration = { start = 11000, count = 40 }
+validation = { start = 12000, count = 12 }
+test = { start = 13000, count = 100 }
