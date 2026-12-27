@@ -1,0 +1,188 @@
+{
+  "policies": "runs/policy-gpu",
+  "dynamics": "runs/dynamics-gpu",
+  "warmup": 9999,
+  "calibration": {
+    "start": 11000,
+    "count": 40
+  },
+  "validation": {
+    "start": 12000,
+    "count": 12
+  },
+  "reference": {
+    "seeds": [
+      42
+    ]
+  },
+  "full": {
+    "seeds": [
+      42,
+      43,
+      44
+    ]
+  },
+  "simulation": {
+    "task": {
+      "horizon": 50,
+      "min_distance": 0.08,
+      "max_distance": 0.18,
+      "tolerance": 0.03,
+      "hold": 5,
+      "camera_distance": 0.78
+    },
+    "disturbance": {
+      "first": 15,
+      "last": 25,
+      "shift": 0.04,
+      "duration": 3,
+      "mask": 12
+    },
+    "training": {
+      "seed": 42,
+      "epochs": 30,
+      "batch_size": 32,
+      "lr": 0.0003,
+      "weight_decay": 0.0001,
+      "patience": 5
+    }
+  },
+  "profile": "full",
+  "fits": [
+    42,
+    43,
+    44
+  ],
+  "hashes": {
+    "runs/encoder-42/best.pt": "bc62087804c497108c9059d6dbd241888b39792c0d6c29957645a177bf4c9f27",
+    "runs/policy-gpu/run.json": "1857e3d24633fbd1cc0167389704718a56665a22ff76600446aa9200e42bd0fb",
+    "runs/dynamics-gpu/run.json": "1c5122d58a3110771032b40aceff291f725dcc19e10a84e05e543b20e0790d5e",
+    "runs/policy-gpu/s42-h8/best.pt": "6fda70b3476436aed9c98e4df925821e7398d6bb95dace76117d6db8b95b19c4",
+    "runs/policy-gpu/s42-h1/best.pt": "99a2a08806437ba6b9ebe36ff0712fb2fb88da66a2f26bf6b5c578612eb4b61c",
+    "runs/policy-gpu/s43-h1/best.pt": "40d92b8a189067cf225aad4b4d23a3092287fd6a17788407a62bf9c3f63c032a",
+    "runs/policy-gpu/s43-h8/best.pt": "20c844bf475a588f1f66ee2d6dee01536c9808315c55f0d8a66ff786816d4f29",
+    "runs/policy-gpu/s44-h1/best.pt": "1b044e55c85c437813ea21eef2d7fc6d66eeb0261769935f8b918ed4ec0afc3b",
+    "runs/policy-gpu/s44-h8/best.pt": "a6d68a75cbf0a3ab0ec1e238109ecf6cef35ce32f931f438b59c4f3cd9f3382c",
+    "runs/dynamics-gpu/model-101/best.pt": "83988739d4113662a2fbb5a48b0cd9c59464ad67508a08d1e4a8eb1216a10272",
+    "runs/dynamics-gpu/model-202/best.pt": "aa191e9a61eeb634b71a7fa0378741f84c13fe8ec015ecaed986a1b6df65ac41",
+    "runs/dynamics-gpu/model-303/best.pt": "6d2a20a6e1a461e419e3e2bf459128437d91a529ff327afcaae679f202485d0c"
+  },
+  "test": {
+    "start": 13000,
+    "count": 100
+  },
+  "ages": [
+    2,
+    4,
+    6
+  ],
+  "multipliers": [
+    1.0,
+    1.5,
+    2.0,
+    3.0
+  ],
+  "clean_limit": 0.02,
+  "forward_seed": 101,
+  "single_index": 0,
+  "reference_rule": {
+    "threshold": 3.0,
+    "limits_mm": {
+      "42": [
+        [
+          2.936526936325531,
+          1.1674508273601534
+        ],
+        [
+          4.116280330340811,
+          1.64207050204277
+        ],
+        [
+          5.238514236288288,
+          2.242660129070282
+        ],
+        [
+          6.237099154730651,
+          2.711707985401153
+        ],
+        [
+          8.8936199694814,
+          3.277763676643371
+        ],
+        [
+          12.75714288848865,
+          3.5954473614692675
+        ],
+        [
+          14.30036377778717,
+          3.9613420128822323
+        ]
+      ],
+      "43": [
+        [
+          4.081029395816251,
+          1.1630339026451118
+        ],
+        [
+          6.35727873437248,
+          1.9271525979042052
+        ],
+        [
+          8.259034374596988,
+          2.872194564342498
+        ],
+        [
+          10.729241436335862,
+          3.280845034122465
+        ],
+        [
+          13.627966290708379,
+          4.143520379066464
+        ],
+        [
+          18.564862781086894,
+          4.995856761932372
+        ],
+        [
+          22.52684054447023,
+          6.255575776100158
+        ]
+      ],
+      "44": [
+        [
+          3.9510616775966088,
+          1.2214520037174228
+        ],
+        [
+          6.67358336157922,
+          2.026544785499572
+        ],
+        [
+          10.466986955176239,
+          2.840605485439299
+        ],
+        [
+          14.002694177768502,
+          3.515405499935147
+        ],
+        [
+          17.66936465185309,
+          4.381265664100646
+        ],
+        [
+          21.707948972316764,
+          5.363632512092586
+        ],
+        [
+          23.0443059876664,
+          6.5249279260635324
+        ]
+      ]
+    }
+  },
+  "runtime": {
+    "device": "cpu",
+    "torch": "2.11.0+cu128",
+    "threads": 1
+  }
+}

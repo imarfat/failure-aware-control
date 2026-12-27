@@ -1,0 +1,14 @@
+{
+  "success": {
+    "fit": 42,
+    "seed": 13068,
+    "k": 18,
+    "delay_ms": 0
+  },
+  "failure": {
+    "fit": 42,
+    "seed": 13004,
+    "k": 17,
+    "delay_ms": 40
+  }
+}

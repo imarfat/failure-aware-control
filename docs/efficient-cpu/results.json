@@ -1,0 +1,1731 @@
+{
+  "conditions": {
+    "clean": {
+      "BC": {
+        "episodes": 300,
+        "successes": 77,
+        "success_pct": 25.666666666666668,
+        "final_median_mm": 67.13260663498343,
+        "calls": 50.0,
+        "encodes": 50.0,
+        "discarded": 0.0,
+        "holds_by_fit": {
+          "42": 16,
+          "43": 45,
+          "44": 16
+        }
+      },
+      "Chunk-8": {
+        "episodes": 300,
+        "successes": 214,
+        "success_pct": 71.33333333333333,
+        "final_median_mm": 20.904328960971476,
+        "calls": 7.0,
+        "encodes": 13.0,
+        "discarded": 0.0,
+        "holds_by_fit": {
+          "42": 77,
+          "43": 77,
+          "44": 60
+        }
+      },
+      "Chunk-4": {
+        "episodes": 300,
+        "successes": 241,
+        "success_pct": 80.33333333333333,
+        "final_median_mm": 16.73350060824054,
+        "calls": 13.0,
+        "encodes": 25.0,
+        "discarded": 48.0,
+        "holds_by_fit": {
+          "42": 83,
+          "43": 78,
+          "44": 80
+        }
+      },
+      "Chunk-2": {
+        "episodes": 300,
+        "successes": 236,
+        "success_pct": 78.66666666666667,
+        "final_median_mm": 16.58977957444504,
+        "calls": 25.0,
+        "encodes": 50.0,
+        "discarded": 144.0,
+        "holds_by_fit": {
+          "42": 84,
+          "43": 70,
+          "44": 82
+        }
+      },
+      "Chunk-1": {
+        "episodes": 300,
+        "successes": 158,
+        "success_pct": 52.666666666666664,
+        "final_median_mm": 27.077162755002092,
+        "calls": 50.0,
+        "encodes": 50.0,
+        "discarded": 343.0,
+        "holds_by_fit": {
+          "42": 64,
+          "43": 44,
+          "44": 50
+        }
+      },
+      "Adaptive": {
+        "episodes": 300,
+        "successes": 215,
+        "success_pct": 71.66666666666667,
+        "final_median_mm": 20.593271089752164,
+        "calls": 7.45,
+        "encodes": 50.0,
+        "discarded": 3.9066666666666667,
+        "alarms": 251,
+        "plans": 2235,
+        "episodes_with_alarm": 62,
+        "causes": {
+          "error": 24,
+          "spread": 2,
+          "stall": 226
+        },
+        "early_plan_pct": 11.230425055928412,
+        "holds_by_fit": {
+          "42": 78,
+          "43": 76,
+          "44": 61
+        }
+      },
+      "Error-only": {
+        "episodes": 300,
+        "successes": 215,
+        "success_pct": 71.66666666666667,
+        "final_median_mm": 20.904328960971476,
+        "calls": 7.04,
+        "encodes": 50.0,
+        "discarded": 0.39666666666666667,
+        "alarms": 22,
+        "plans": 2112,
+        "episodes_with_alarm": 10,
+        "causes": {
+          "error": 22,
+          "spread": 0,
+          "stall": 0
+        },
+        "early_plan_pct": 1.0416666666666667,
+        "holds_by_fit": {
+          "42": 78,
+          "43": 77,
+          "44": 60
+        }
+      },
+      "Dense": {
+        "episodes": 300,
+        "successes": 214,
+        "success_pct": 71.33333333333333,
+        "final_median_mm": 20.904328960971476,
+        "calls": 7.026666666666666,
+        "encodes": 50.0,
+        "discarded": 0.3333333333333333,
+        "alarms": 17,
+        "plans": 2108,
+        "episodes_with_alarm": 9,
+        "causes": {
+          "error": 17,
+          "spread": 0,
+          "stall": 0
+        },
+        "early_plan_pct": 0.8064516129032258,
+        "holds_by_fit": {
+          "42": 77,
+          "43": 77,
+          "44": 60
+        }
+      },
+      "Single": {
+        "episodes": 300,
+        "successes": 214,
+        "success_pct": 71.33333333333333,
+        "final_median_mm": 20.904328960971476,
+        "calls": 7.023333333333333,
+        "encodes": 50.0,
+        "discarded": 0.31,
+        "alarms": 16,
+        "plans": 2107,
+        "episodes_with_alarm": 9,
+        "causes": {
+          "error": 16,
+          "spread": 0,
+          "stall": 0
+        },
+        "early_plan_pct": 0.7593735168485999,
+        "holds_by_fit": {
+          "42": 77,
+          "43": 77,
+          "44": 60
+        }
+      },
+      "Sparse": {
+        "episodes": 300,
+        "successes": 214,
+        "success_pct": 71.33333333333333,
+        "final_median_mm": 20.904328960971476,
+        "calls": 7.026666666666666,
+        "encodes": 31.026666666666667,
+        "discarded": 0.3333333333333333,
+        "alarms": 17,
+        "plans": 2108,
+        "episodes_with_alarm": 9,
+        "causes": {
+          "error": 17,
+          "spread": 0,
+          "stall": 0
+        },
+        "early_plan_pct": 0.8064516129032258,
+        "holds_by_fit": {
+          "42": 77,
+          "43": 77,
+          "44": 60
+        }
+      },
+      "Combined": {
+        "episodes": 300,
+        "successes": 214,
+        "success_pct": 71.33333333333333,
+        "final_median_mm": 20.904328960971476,
+        "calls": 7.02,
+        "encodes": 31.02,
+        "discarded": 0.2866666666666667,
+        "alarms": 15,
+        "plans": 2106,
+        "episodes_with_alarm": 9,
+        "causes": {
+          "error": 15,
+          "spread": 0,
+          "stall": 0
+        },
+        "early_plan_pct": 0.7122507122507122,
+        "holds_by_fit": {
+          "42": 77,
+          "43": 77,
+          "44": 60
+        }
+      }
+    },
+    "shift": {
+      "BC": {
+        "episodes": 129,
+        "successes": 13,
+        "success_pct": 10.077519379844961,
+        "final_median_mm": 103.54201702573178,
+        "calls": 50.0,
+        "encodes": 50.0,
+        "discarded": 0.0,
+        "recovered": 16,
+        "recovery_pct": 12.4031007751938,
+        "median_recovery_ms": 680.0,
+        "holds_by_fit": {
+          "42": 0,
+          "43": 13,
+          "44": 0
+        }
+      },
+      "Chunk-8": {
+        "episodes": 129,
+        "successes": 5,
+        "success_pct": 3.875968992248062,
+        "final_median_mm": 105.20520539068087,
+        "calls": 7.0,
+        "encodes": 13.0,
+        "discarded": 0.0,
+        "recovered": 5,
+        "recovery_pct": 3.875968992248062,
+        "median_recovery_ms": 920.0,
+        "holds_by_fit": {
+          "42": 3,
+          "43": 0,
+          "44": 2
+        }
+      },
+      "Chunk-4": {
+        "episodes": 129,
+        "successes": 17,
+        "success_pct": 13.178294573643411,
+        "final_median_mm": 87.52425482724468,
+        "calls": 13.0,
+        "encodes": 25.0,
+        "discarded": 48.0,
+        "recovered": 17,
+        "recovery_pct": 13.178294573643411,
+        "median_recovery_ms": 920.0,
+        "holds_by_fit": {
+          "42": 9,
+          "43": 4,
+          "44": 4
+        }
+      },
+      "Chunk-2": {
+        "episodes": 129,
+        "successes": 17,
+        "success_pct": 13.178294573643411,
+        "final_median_mm": 80.01795011267309,
+        "calls": 25.0,
+        "encodes": 50.0,
+        "discarded": 144.0,
+        "recovered": 19,
+        "recovery_pct": 14.728682170542635,
+        "median_recovery_ms": 720.0,
+        "holds_by_fit": {
+          "42": 12,
+          "43": 2,
+          "44": 3
+        }
+      },
+      "Chunk-1": {
+        "episodes": 129,
+        "successes": 26,
+        "success_pct": 20.155038759689923,
+        "final_median_mm": 56.933789487977876,
+        "calls": 50.0,
+        "encodes": 50.0,
+        "discarded": 343.0,
+        "recovered": 27,
+        "recovery_pct": 20.930232558139537,
+        "median_recovery_ms": 720.0,
+        "holds_by_fit": {
+          "42": 17,
+          "43": 4,
+          "44": 5
+        }
+      },
+      "Adaptive": {
+        "episodes": 129,
+        "successes": 16,
+        "success_pct": 12.4031007751938,
+        "final_median_mm": 83.16715702876714,
+        "calls": 8.232558139534884,
+        "encodes": 50.0,
+        "discarded": 11.937984496124031,
+        "recovered": 17,
+        "recovery_pct": 13.178294573643411,
+        "median_recovery_ms": 800.0,
+        "alarms": 322,
+        "plans": 1062,
+        "episodes_with_alarm": 110,
+        "causes": {
+          "error": 152,
+          "spread": 16,
+          "stall": 164
+        },
+        "early_plan_pct": 30.32015065913371,
+        "pre_event_alarms": 4,
+        "detected": 86,
+        "missed": 43,
+        "detection_pct": 66.66666666666667,
+        "median_delay_ms": 40.0,
+        "mean_delay_ms": 23.72093023255814,
+        "holds_by_fit": {
+          "42": 10,
+          "43": 3,
+          "44": 3
+        }
+      },
+      "Error-only": {
+        "episodes": 129,
+        "successes": 13,
+        "success_pct": 10.077519379844961,
+        "final_median_mm": 87.50220138210324,
+        "calls": 7.465116279069767,
+        "encodes": 50.0,
+        "discarded": 6.558139534883721,
+        "recovered": 13,
+        "recovery_pct": 10.077519379844961,
+        "median_recovery_ms": 840.0,
+        "alarms": 163,
+        "plans": 963,
+        "episodes_with_alarm": 95,
+        "causes": {
+          "error": 163,
+          "spread": 0,
+          "stall": 0
+        },
+        "early_plan_pct": 16.92627206645898,
+        "pre_event_alarms": 0,
+        "detected": 81,
+        "missed": 48,
+        "detection_pct": 62.7906976744186,
+        "median_delay_ms": 40.0,
+        "mean_delay_ms": 25.185185185185187,
+        "holds_by_fit": {
+          "42": 9,
+          "43": 3,
+          "44": 1
+        }
+      },
+      "Dense": {
+        "episodes": 129,
+        "successes": 13,
+        "success_pct": 10.077519379844961,
+        "final_median_mm": 90.91312054469591,
+        "calls": 7.310077519379845,
+        "encodes": 50.0,
+        "discarded": 5.705426356589148,
+        "recovered": 13,
+        "recovery_pct": 10.077519379844961,
+        "median_recovery_ms": 840.0,
+        "alarms": 143,
+        "plans": 943,
+        "episodes_with_alarm": 95,
+        "causes": {
+          "error": 143,
+          "spread": 0,
+          "stall": 0
+        },
+        "early_plan_pct": 15.164369034994698,
+        "pre_event_alarms": 0,
+        "detected": 78,
+        "missed": 51,
+        "detection_pct": 60.46511627906977,
+        "median_delay_ms": 0.0,
+        "mean_delay_ms": 21.025641025641026,
+        "holds_by_fit": {
+          "42": 7,
+          "43": 3,
+          "44": 3
+        }
+      },
+      "Single": {
+        "episodes": 129,
+        "successes": 13,
+        "success_pct": 10.077519379844961,
+        "final_median_mm": 90.91312054469591,
+        "calls": 7.263565891472868,
+        "encodes": 50.0,
+        "discarded": 5.147286821705427,
+        "recovered": 13,
+        "recovery_pct": 10.077519379844961,
+        "median_recovery_ms": 880.0,
+        "alarms": 128,
+        "plans": 937,
+        "episodes_with_alarm": 89,
+        "causes": {
+          "error": 128,
+          "spread": 0,
+          "stall": 0
+        },
+        "early_plan_pct": 13.660618996798293,
+        "pre_event_alarms": 0,
+        "detected": 74,
+        "missed": 55,
+        "detection_pct": 57.36434108527132,
+        "median_delay_ms": 40.0,
+        "mean_delay_ms": 24.864864864864863,
+        "holds_by_fit": {
+          "42": 8,
+          "43": 3,
+          "44": 2
+        }
+      },
+      "Sparse": {
+        "episodes": 129,
+        "successes": 7,
+        "success_pct": 5.426356589147287,
+        "final_median_mm": 102.34941111982145,
+        "calls": 7.333333333333333,
+        "encodes": 31.333333333333332,
+        "discarded": 5.534883720930233,
+        "recovered": 7,
+        "recovery_pct": 5.426356589147287,
+        "median_recovery_ms": 880.0,
+        "alarms": 135,
+        "plans": 946,
+        "episodes_with_alarm": 86,
+        "causes": {
+          "error": 135,
+          "spread": 0,
+          "stall": 0
+        },
+        "early_plan_pct": 14.27061310782241,
+        "pre_event_alarms": 0,
+        "detected": 68,
+        "missed": 61,
+        "detection_pct": 52.713178294573645,
+        "median_delay_ms": 40.0,
+        "mean_delay_ms": 34.705882352941174,
+        "holds_by_fit": {
+          "42": 5,
+          "43": 1,
+          "44": 1
+        }
+      },
+      "Combined": {
+        "episodes": 129,
+        "successes": 8,
+        "success_pct": 6.2015503875969,
+        "final_median_mm": 101.02106984766245,
+        "calls": 7.224806201550388,
+        "encodes": 31.224806201550386,
+        "discarded": 4.6976744186046515,
+        "recovered": 8,
+        "recovery_pct": 6.2015503875969,
+        "median_recovery_ms": 860.0,
+        "alarms": 118,
+        "plans": 932,
+        "episodes_with_alarm": 84,
+        "causes": {
+          "error": 118,
+          "spread": 0,
+          "stall": 0
+        },
+        "early_plan_pct": 12.660944206008583,
+        "pre_event_alarms": 0,
+        "detected": 69,
+        "missed": 60,
+        "detection_pct": 53.48837209302326,
+        "median_delay_ms": 40.0,
+        "mean_delay_ms": 37.10144927536232,
+        "holds_by_fit": {
+          "42": 6,
+          "43": 1,
+          "44": 1
+        }
+      }
+    },
+    "loss": {
+      "BC": {
+        "episodes": 300,
+        "successes": 77,
+        "success_pct": 25.666666666666668,
+        "final_median_mm": 53.46488347886074,
+        "calls": 50.0,
+        "encodes": 50.0,
+        "discarded": 0.0,
+        "recovered": 97,
+        "recovery_pct": 32.333333333333336,
+        "median_recovery_ms": 520.0,
+        "holds_by_fit": {
+          "42": 14,
+          "43": 41,
+          "44": 22
+        }
+      },
+      "Chunk-8": {
+        "episodes": 300,
+        "successes": 175,
+        "success_pct": 58.333333333333336,
+        "final_median_mm": 27.50376383361572,
+        "calls": 7.0,
+        "encodes": 13.0,
+        "discarded": 0.0,
+        "recovered": 175,
+        "recovery_pct": 58.333333333333336,
+        "median_recovery_ms": 440.0,
+        "holds_by_fit": {
+          "42": 71,
+          "43": 57,
+          "44": 47
+        }
+      },
+      "Chunk-4": {
+        "episodes": 300,
+        "successes": 221,
+        "success_pct": 73.66666666666667,
+        "final_median_mm": 22.45744276715257,
+        "calls": 13.0,
+        "encodes": 25.0,
+        "discarded": 48.0,
+        "recovered": 223,
+        "recovery_pct": 74.33333333333333,
+        "median_recovery_ms": 480.0,
+        "holds_by_fit": {
+          "42": 83,
+          "43": 73,
+          "44": 65
+        }
+      },
+      "Chunk-2": {
+        "episodes": 300,
+        "successes": 211,
+        "success_pct": 70.33333333333333,
+        "final_median_mm": 20.163677629367413,
+        "calls": 25.0,
+        "encodes": 50.0,
+        "discarded": 144.0,
+        "recovered": 213,
+        "recovery_pct": 71.0,
+        "median_recovery_ms": 480.0,
+        "holds_by_fit": {
+          "42": 77,
+          "43": 63,
+          "44": 71
+        }
+      },
+      "Chunk-1": {
+        "episodes": 300,
+        "successes": 150,
+        "success_pct": 50.0,
+        "final_median_mm": 29.35207890654638,
+        "calls": 50.0,
+        "encodes": 50.0,
+        "discarded": 343.0,
+        "recovered": 167,
+        "recovery_pct": 55.666666666666664,
+        "median_recovery_ms": 400.0,
+        "holds_by_fit": {
+          "42": 63,
+          "43": 39,
+          "44": 48
+        }
+      },
+      "Adaptive": {
+        "episodes": 300,
+        "successes": 169,
+        "success_pct": 56.333333333333336,
+        "final_median_mm": 28.083481763866217,
+        "calls": 8.296666666666667,
+        "encodes": 50.0,
+        "discarded": 11.856666666666667,
+        "recovered": 170,
+        "recovery_pct": 56.666666666666664,
+        "median_recovery_ms": 560.0,
+        "alarms": 788,
+        "plans": 2489,
+        "episodes_with_alarm": 200,
+        "causes": {
+          "error": 60,
+          "spread": 1,
+          "stall": 739
+        },
+        "early_plan_pct": 31.65930092406589,
+        "pre_event_alarms": 18,
+        "detected": 176,
+        "missed": 124,
+        "detection_pct": 58.666666666666664,
+        "median_delay_ms": 80.0,
+        "mean_delay_ms": 75.9090909090909,
+        "holds_by_fit": {
+          "42": 66,
+          "43": 57,
+          "44": 46
+        }
+      },
+      "Error-only": {
+        "episodes": 300,
+        "successes": 172,
+        "success_pct": 57.333333333333336,
+        "final_median_mm": 27.831688907159613,
+        "calls": 7.023333333333333,
+        "encodes": 50.0,
+        "discarded": 1.1266666666666667,
+        "recovered": 172,
+        "recovery_pct": 57.333333333333336,
+        "median_recovery_ms": 480.0,
+        "alarms": 67,
+        "plans": 2107,
+        "episodes_with_alarm": 59,
+        "causes": {
+          "error": 67,
+          "spread": 0,
+          "stall": 0
+        },
+        "early_plan_pct": 3.179876601803512,
+        "pre_event_alarms": 8,
+        "detected": 51,
+        "missed": 249,
+        "detection_pct": 17.0,
+        "median_delay_ms": 40.0,
+        "mean_delay_ms": 51.76470588235294,
+        "holds_by_fit": {
+          "42": 67,
+          "43": 58,
+          "44": 47
+        }
+      },
+      "Dense": {
+        "episodes": 300,
+        "successes": 172,
+        "success_pct": 57.333333333333336,
+        "final_median_mm": 27.787703469369074,
+        "calls": 7.013333333333334,
+        "encodes": 50.0,
+        "discarded": 0.93,
+        "recovered": 172,
+        "recovery_pct": 57.333333333333336,
+        "median_recovery_ms": 480.0,
+        "alarms": 54,
+        "plans": 2104,
+        "episodes_with_alarm": 50,
+        "causes": {
+          "error": 54,
+          "spread": 0,
+          "stall": 0
+        },
+        "early_plan_pct": 2.5665399239543727,
+        "pre_event_alarms": 5,
+        "detected": 43,
+        "missed": 257,
+        "detection_pct": 14.333333333333334,
+        "median_delay_ms": 80.0,
+        "mean_delay_ms": 61.395348837209305,
+        "holds_by_fit": {
+          "42": 68,
+          "43": 58,
+          "44": 46
+        }
+      },
+      "Single": {
+        "episodes": 300,
+        "successes": 172,
+        "success_pct": 57.333333333333336,
+        "final_median_mm": 27.759020963900475,
+        "calls": 7.003333333333333,
+        "encodes": 50.0,
+        "discarded": 0.6966666666666667,
+        "recovered": 172,
+        "recovery_pct": 57.333333333333336,
+        "median_recovery_ms": 460.0,
+        "alarms": 41,
+        "plans": 2101,
+        "episodes_with_alarm": 40,
+        "causes": {
+          "error": 41,
+          "spread": 0,
+          "stall": 0
+        },
+        "early_plan_pct": 1.951451689671585,
+        "pre_event_alarms": 5,
+        "detected": 31,
+        "missed": 269,
+        "detection_pct": 10.333333333333334,
+        "median_delay_ms": 80.0,
+        "mean_delay_ms": 65.80645161290323,
+        "holds_by_fit": {
+          "42": 69,
+          "43": 57,
+          "44": 46
+        }
+      },
+      "Sparse": {
+        "episodes": 300,
+        "successes": 171,
+        "success_pct": 57.0,
+        "final_median_mm": 27.831688907159613,
+        "calls": 7.013333333333334,
+        "encodes": 31.013333333333332,
+        "discarded": 0.8333333333333334,
+        "recovered": 171,
+        "recovery_pct": 57.0,
+        "median_recovery_ms": 480.0,
+        "alarms": 50,
+        "plans": 2104,
+        "episodes_with_alarm": 46,
+        "causes": {
+          "error": 50,
+          "spread": 0,
+          "stall": 0
+        },
+        "early_plan_pct": 2.376425855513308,
+        "pre_event_alarms": 5,
+        "detected": 39,
+        "missed": 261,
+        "detection_pct": 13.0,
+        "median_delay_ms": 80.0,
+        "mean_delay_ms": 68.71794871794872,
+        "holds_by_fit": {
+          "42": 68,
+          "43": 57,
+          "44": 46
+        }
+      },
+      "Combined": {
+        "episodes": 300,
+        "successes": 172,
+        "success_pct": 57.333333333333336,
+        "final_median_mm": 27.759020963900475,
+        "calls": 7.003333333333333,
+        "encodes": 31.003333333333334,
+        "discarded": 0.6133333333333333,
+        "recovered": 172,
+        "recovery_pct": 57.333333333333336,
+        "median_recovery_ms": 460.0,
+        "alarms": 36,
+        "plans": 2101,
+        "episodes_with_alarm": 35,
+        "causes": {
+          "error": 36,
+          "spread": 0,
+          "stall": 0
+        },
+        "early_plan_pct": 1.7134697762970015,
+        "pre_event_alarms": 5,
+        "detected": 27,
+        "missed": 273,
+        "detection_pct": 9.0,
+        "median_delay_ms": 80.0,
+        "mean_delay_ms": 66.66666666666667,
+        "holds_by_fit": {
+          "42": 69,
+          "43": 57,
+          "44": 46
+        }
+      }
+    },
+    "occlusion": {
+      "BC": {
+        "episodes": 300,
+        "successes": 75,
+        "success_pct": 25.0,
+        "final_median_mm": 55.84257638558498,
+        "calls": 50.0,
+        "encodes": 50.0,
+        "discarded": 0.0,
+        "holds_by_fit": {
+          "42": 10,
+          "43": 40,
+          "44": 25
+        }
+      },
+      "Chunk-8": {
+        "episodes": 300,
+        "successes": 188,
+        "success_pct": 62.666666666666664,
+        "final_median_mm": 24.28359918654788,
+        "calls": 7.0,
+        "encodes": 13.0,
+        "discarded": 0.0,
+        "holds_by_fit": {
+          "42": 69,
+          "43": 68,
+          "44": 51
+        }
+      },
+      "Chunk-4": {
+        "episodes": 300,
+        "successes": 177,
+        "success_pct": 59.0,
+        "final_median_mm": 24.717683767000896,
+        "calls": 13.0,
+        "encodes": 25.0,
+        "discarded": 48.0,
+        "holds_by_fit": {
+          "42": 66,
+          "43": 54,
+          "44": 57
+        }
+      },
+      "Chunk-2": {
+        "episodes": 300,
+        "successes": 181,
+        "success_pct": 60.333333333333336,
+        "final_median_mm": 24.269215888561092,
+        "calls": 25.0,
+        "encodes": 50.0,
+        "discarded": 144.0,
+        "holds_by_fit": {
+          "42": 65,
+          "43": 56,
+          "44": 60
+        }
+      },
+      "Chunk-1": {
+        "episodes": 300,
+        "successes": 141,
+        "success_pct": 47.0,
+        "final_median_mm": 31.60963756203001,
+        "calls": 50.0,
+        "encodes": 50.0,
+        "discarded": 343.0,
+        "holds_by_fit": {
+          "42": 62,
+          "43": 44,
+          "44": 35
+        }
+      },
+      "Adaptive": {
+        "episodes": 300,
+        "successes": 175,
+        "success_pct": 58.333333333333336,
+        "final_median_mm": 25.221660856109352,
+        "calls": 8.29,
+        "encodes": 50.0,
+        "discarded": 12.833333333333334,
+        "alarms": 753,
+        "plans": 2487,
+        "episodes_with_alarm": 276,
+        "causes": {
+          "error": 546,
+          "spread": 64,
+          "stall": 193
+        },
+        "early_plan_pct": 30.277442702050664,
+        "pre_event_alarms": 18,
+        "mask_false_episodes": 221,
+        "mask_false_pct": 73.66666666666667,
+        "holds_by_fit": {
+          "42": 66,
+          "43": 60,
+          "44": 49
+        }
+      },
+      "Error-only": {
+        "episodes": 300,
+        "successes": 167,
+        "success_pct": 55.666666666666664,
+        "final_median_mm": 26.372913343958142,
+        "calls": 7.843333333333334,
+        "encodes": 50.0,
+        "discarded": 9.486666666666666,
+        "alarms": 516,
+        "plans": 2353,
+        "episodes_with_alarm": 243,
+        "causes": {
+          "error": 516,
+          "spread": 0,
+          "stall": 0
+        },
+        "early_plan_pct": 21.929451763705906,
+        "pre_event_alarms": 8,
+        "mask_false_episodes": 168,
+        "mask_false_pct": 56.0,
+        "holds_by_fit": {
+          "42": 63,
+          "43": 58,
+          "44": 46
+        }
+      },
+      "Dense": {
+        "episodes": 300,
+        "successes": 163,
+        "success_pct": 54.333333333333336,
+        "final_median_mm": 27.62121062463219,
+        "calls": 7.81,
+        "encodes": 50.0,
+        "discarded": 9.246666666666666,
+        "alarms": 497,
+        "plans": 2343,
+        "episodes_with_alarm": 244,
+        "causes": {
+          "error": 497,
+          "spread": 0,
+          "stall": 0
+        },
+        "early_plan_pct": 21.21212121212121,
+        "pre_event_alarms": 5,
+        "mask_false_episodes": 158,
+        "mask_false_pct": 52.666666666666664,
+        "holds_by_fit": {
+          "42": 59,
+          "43": 57,
+          "44": 47
+        }
+      },
+      "Single": {
+        "episodes": 300,
+        "successes": 167,
+        "success_pct": 55.666666666666664,
+        "final_median_mm": 26.62614591267932,
+        "calls": 7.803333333333334,
+        "encodes": 50.0,
+        "discarded": 9.046666666666667,
+        "alarms": 485,
+        "plans": 2341,
+        "episodes_with_alarm": 235,
+        "causes": {
+          "error": 485,
+          "spread": 0,
+          "stall": 0
+        },
+        "early_plan_pct": 20.717642033319095,
+        "pre_event_alarms": 5,
+        "mask_false_episodes": 154,
+        "mask_false_pct": 51.333333333333336,
+        "holds_by_fit": {
+          "42": 59,
+          "43": 57,
+          "44": 51
+        }
+      },
+      "Sparse": {
+        "episodes": 300,
+        "successes": 163,
+        "success_pct": 54.333333333333336,
+        "final_median_mm": 26.79679290030193,
+        "calls": 7.636666666666667,
+        "encodes": 31.636666666666667,
+        "discarded": 7.8533333333333335,
+        "alarms": 428,
+        "plans": 2291,
+        "episodes_with_alarm": 232,
+        "causes": {
+          "error": 428,
+          "spread": 0,
+          "stall": 0
+        },
+        "early_plan_pct": 18.68179834133566,
+        "pre_event_alarms": 5,
+        "mask_false_episodes": 143,
+        "mask_false_pct": 47.666666666666664,
+        "holds_by_fit": {
+          "42": 58,
+          "43": 60,
+          "44": 45
+        }
+      },
+      "Combined": {
+        "episodes": 300,
+        "successes": 167,
+        "success_pct": 55.666666666666664,
+        "final_median_mm": 26.229442308683872,
+        "calls": 7.6466666666666665,
+        "encodes": 31.64666666666667,
+        "discarded": 7.726666666666667,
+        "alarms": 417,
+        "plans": 2294,
+        "episodes_with_alarm": 218,
+        "causes": {
+          "error": 417,
+          "spread": 0,
+          "stall": 0
+        },
+        "early_plan_pct": 18.17785527462947,
+        "pre_event_alarms": 5,
+        "mask_false_episodes": 135,
+        "mask_false_pct": 45.0,
+        "holds_by_fit": {
+          "42": 60,
+          "43": 60,
+          "44": 47
+        }
+      }
+    }
+  },
+  "paired": {
+    "clean": {
+      "Error-only minus Adaptive": {
+        "final": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            -1.333333333333333,
+            1.333333333333333
+          ]
+        }
+      },
+      "Single minus Dense": {
+        "final": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "Sparse minus Dense": {
+        "final": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "Combined minus BC": {
+        "final": {
+          "delta_pp": 45.66666666666665,
+          "ci95_pp": [
+            38.33333333333333,
+            53.33333333333332
+          ]
+        }
+      },
+      "Combined minus Chunk-8": {
+        "final": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "Combined minus Chunk-4": {
+        "final": {
+          "delta_pp": -9.0,
+          "ci95_pp": [
+            -13.666666666666664,
+            -3.666666666666666
+          ]
+        }
+      },
+      "Combined minus Chunk-2": {
+        "final": {
+          "delta_pp": -7.333333333333331,
+          "ci95_pp": [
+            -13.341666666666669,
+            -0.9916666666667115
+          ]
+        }
+      },
+      "Combined minus Chunk-1": {
+        "final": {
+          "delta_pp": 18.666666666666664,
+          "ci95_pp": [
+            12.333333333333332,
+            25.341666666666615
+          ]
+        }
+      },
+      "Combined minus Adaptive": {
+        "final": {
+          "delta_pp": -0.33333333333333326,
+          "ci95_pp": [
+            -1.6666666666666663,
+            0.9999999999999999
+          ]
+        }
+      },
+      "Combined minus Error-only": {
+        "final": {
+          "delta_pp": -0.33333333333333326,
+          "ci95_pp": [
+            -0.9999999999999999,
+            0.0
+          ]
+        }
+      },
+      "Combined minus Dense": {
+        "final": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "Combined minus Single": {
+        "final": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "Combined minus Sparse": {
+        "final": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "shift": {
+      "Error-only minus Adaptive": {
+        "final": {
+          "delta_pp": -2.325581395348837,
+          "ci95_pp": [
+            -5.426356589147286,
+            0.0
+          ]
+        },
+        "recovery": {
+          "delta_pp": -3.1007751937984493,
+          "ci95_pp": [
+            -6.201550387596899,
+            -0.7751937984496123
+          ]
+        }
+      },
+      "Single minus Dense": {
+        "final": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            -2.325581395348837,
+            2.325581395348837
+          ]
+        },
+        "recovery": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            -2.325581395348837,
+            2.325581395348837
+          ]
+        }
+      },
+      "Sparse minus Dense": {
+        "final": {
+          "delta_pp": -4.651162790697673,
+          "ci95_pp": [
+            -9.302325581395346,
+            -1.5503875968992247
+          ]
+        },
+        "recovery": {
+          "delta_pp": -4.651162790697673,
+          "ci95_pp": [
+            -9.302325581395346,
+            -1.5503875968992247
+          ]
+        }
+      },
+      "Combined minus BC": {
+        "final": {
+          "delta_pp": -3.8759689922480614,
+          "ci95_pp": [
+            -9.302325581395348,
+            1.5503875968992247
+          ]
+        },
+        "recovery": {
+          "delta_pp": -6.201550387596899,
+          "ci95_pp": [
+            -11.627906976744184,
+            -0.7751937984496123
+          ]
+        }
+      },
+      "Combined minus Chunk-8": {
+        "final": {
+          "delta_pp": 2.325581395348837,
+          "ci95_pp": [
+            -1.5503875968992247,
+            6.976744186046512
+          ]
+        },
+        "recovery": {
+          "delta_pp": 2.325581395348837,
+          "ci95_pp": [
+            -1.5503875968992247,
+            6.976744186046512
+          ]
+        }
+      },
+      "Combined minus Chunk-4": {
+        "final": {
+          "delta_pp": -6.976744186046511,
+          "ci95_pp": [
+            -15.503875968992245,
+            0.7751937984496123
+          ]
+        },
+        "recovery": {
+          "delta_pp": -6.976744186046511,
+          "ci95_pp": [
+            -15.503875968992245,
+            0.7751937984496123
+          ]
+        }
+      },
+      "Combined minus Chunk-2": {
+        "final": {
+          "delta_pp": -6.976744186046511,
+          "ci95_pp": [
+            -13.17829457364341,
+            -3.304849933767908e-16
+          ]
+        },
+        "recovery": {
+          "delta_pp": -8.527131782945736,
+          "ci95_pp": [
+            -14.728682170542633,
+            -2.3255813953488365
+          ]
+        }
+      },
+      "Combined minus Chunk-1": {
+        "final": {
+          "delta_pp": -13.953488372093021,
+          "ci95_pp": [
+            -20.930232558139537,
+            -6.201550387596899
+          ]
+        },
+        "recovery": {
+          "delta_pp": -14.728682170542633,
+          "ci95_pp": [
+            -21.705426356589147,
+            -6.976744186046511
+          ]
+        }
+      },
+      "Combined minus Adaptive": {
+        "final": {
+          "delta_pp": -6.201550387596899,
+          "ci95_pp": [
+            -10.852713178294572,
+            -2.3062015503877022
+          ]
+        },
+        "recovery": {
+          "delta_pp": -6.976744186046511,
+          "ci95_pp": [
+            -11.627906976744185,
+            -2.325581395348837
+          ]
+        }
+      },
+      "Combined minus Error-only": {
+        "final": {
+          "delta_pp": -3.8759689922480614,
+          "ci95_pp": [
+            -7.751937984496123,
+            0.0
+          ]
+        },
+        "recovery": {
+          "delta_pp": -3.8759689922480614,
+          "ci95_pp": [
+            -7.751937984496123,
+            0.0
+          ]
+        }
+      },
+      "Combined minus Dense": {
+        "final": {
+          "delta_pp": -3.8759689922480614,
+          "ci95_pp": [
+            -8.527131782945736,
+            0.0
+          ]
+        },
+        "recovery": {
+          "delta_pp": -3.8759689922480614,
+          "ci95_pp": [
+            -8.527131782945736,
+            0.0
+          ]
+        }
+      },
+      "Combined minus Single": {
+        "final": {
+          "delta_pp": -3.8759689922480614,
+          "ci95_pp": [
+            -8.527131782945734,
+            -0.7751937984496123
+          ]
+        },
+        "recovery": {
+          "delta_pp": -3.8759689922480614,
+          "ci95_pp": [
+            -8.527131782945734,
+            -0.7751937984496123
+          ]
+        }
+      },
+      "Combined minus Sparse": {
+        "final": {
+          "delta_pp": 0.7751937984496123,
+          "ci95_pp": [
+            0.0,
+            2.325581395348837
+          ]
+        },
+        "recovery": {
+          "delta_pp": 0.7751937984496123,
+          "ci95_pp": [
+            0.0,
+            2.325581395348837
+          ]
+        }
+      }
+    },
+    "loss": {
+      "Error-only minus Adaptive": {
+        "final": {
+          "delta_pp": 0.9999999999999999,
+          "ci95_pp": [
+            -2.9999999999999996,
+            4.999999999999999
+          ]
+        },
+        "recovery": {
+          "delta_pp": 0.6666666666666665,
+          "ci95_pp": [
+            -3.3333333333333326,
+            4.333333333333332
+          ]
+        }
+      },
+      "Single minus Dense": {
+        "final": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            -0.9999999999999999,
+            0.9999999999999999
+          ]
+        },
+        "recovery": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            -0.9999999999999999,
+            0.9999999999999999
+          ]
+        }
+      },
+      "Sparse minus Dense": {
+        "final": {
+          "delta_pp": -0.33333333333333326,
+          "ci95_pp": [
+            -0.9999999999999999,
+            0.0
+          ]
+        },
+        "recovery": {
+          "delta_pp": -0.33333333333333326,
+          "ci95_pp": [
+            -0.9999999999999999,
+            0.0
+          ]
+        }
+      },
+      "Combined minus BC": {
+        "final": {
+          "delta_pp": 31.66666666666666,
+          "ci95_pp": [
+            23.324999999999992,
+            39.66666666666666
+          ]
+        },
+        "recovery": {
+          "delta_pp": 24.999999999999996,
+          "ci95_pp": [
+            16.333333333333332,
+            33.00833333333329
+          ]
+        }
+      },
+      "Combined minus Chunk-8": {
+        "final": {
+          "delta_pp": -0.9999999999999999,
+          "ci95_pp": [
+            -2.333333333333333,
+            0.0
+          ]
+        },
+        "recovery": {
+          "delta_pp": -0.9999999999999999,
+          "ci95_pp": [
+            -2.333333333333333,
+            0.0
+          ]
+        }
+      },
+      "Combined minus Chunk-4": {
+        "final": {
+          "delta_pp": -16.33333333333333,
+          "ci95_pp": [
+            -22.999999999999996,
+            -9.666666666666664
+          ]
+        },
+        "recovery": {
+          "delta_pp": -16.999999999999996,
+          "ci95_pp": [
+            -23.666666666666664,
+            -10.333333333333332
+          ]
+        }
+      },
+      "Combined minus Chunk-2": {
+        "final": {
+          "delta_pp": -12.999999999999998,
+          "ci95_pp": [
+            -20.666666666666664,
+            -5.333333333333331
+          ]
+        },
+        "recovery": {
+          "delta_pp": -13.666666666666663,
+          "ci95_pp": [
+            -21.66666666666666,
+            -5.999999999999997
+          ]
+        }
+      },
+      "Combined minus Chunk-1": {
+        "final": {
+          "delta_pp": 7.333333333333331,
+          "ci95_pp": [
+            -0.3333333333333334,
+            15.33333333333333
+          ]
+        },
+        "recovery": {
+          "delta_pp": 1.6666666666666663,
+          "ci95_pp": [
+            -6.0,
+            9.666666666666664
+          ]
+        }
+      },
+      "Combined minus Adaptive": {
+        "final": {
+          "delta_pp": 0.9999999999999999,
+          "ci95_pp": [
+            -3.333333333333333,
+            5.333333333333332
+          ]
+        },
+        "recovery": {
+          "delta_pp": 0.6666666666666665,
+          "ci95_pp": [
+            -3.666666666666666,
+            4.666666666666666
+          ]
+        }
+      },
+      "Combined minus Error-only": {
+        "final": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            -1.6666666666666663,
+            1.6666666666666663
+          ]
+        },
+        "recovery": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            -1.6666666666666663,
+            1.6666666666666663
+          ]
+        }
+      },
+      "Combined minus Dense": {
+        "final": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            -0.9999999999999999,
+            0.9999999999999999
+          ]
+        },
+        "recovery": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            -0.9999999999999999,
+            0.9999999999999999
+          ]
+        }
+      },
+      "Combined minus Single": {
+        "final": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ]
+        },
+        "recovery": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "Combined minus Sparse": {
+        "final": {
+          "delta_pp": 0.33333333333333326,
+          "ci95_pp": [
+            0.0,
+            0.9999999999999999
+          ]
+        },
+        "recovery": {
+          "delta_pp": 0.33333333333333326,
+          "ci95_pp": [
+            0.0,
+            0.9999999999999999
+          ]
+        }
+      }
+    },
+    "occlusion": {
+      "Error-only minus Adaptive": {
+        "final": {
+          "delta_pp": -2.666666666666666,
+          "ci95_pp": [
+            -6.666666666666665,
+            1.333333333333333
+          ]
+        }
+      },
+      "Single minus Dense": {
+        "final": {
+          "delta_pp": 1.333333333333333,
+          "ci95_pp": [
+            -0.9999999999999999,
+            3.666666666666666
+          ]
+        }
+      },
+      "Sparse minus Dense": {
+        "final": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            -3.9999999999999996,
+            3.9999999999999996
+          ]
+        }
+      },
+      "Combined minus BC": {
+        "final": {
+          "delta_pp": 30.666666666666664,
+          "ci95_pp": [
+            23.0,
+            38.33333333333333
+          ]
+        }
+      },
+      "Combined minus Chunk-8": {
+        "final": {
+          "delta_pp": -6.999999999999999,
+          "ci95_pp": [
+            -11.999999999999998,
+            -1.9999999999999993
+          ]
+        }
+      },
+      "Combined minus Chunk-4": {
+        "final": {
+          "delta_pp": -3.3333333333333326,
+          "ci95_pp": [
+            -9.999999999999998,
+            3.6666666666666656
+          ]
+        }
+      },
+      "Combined minus Chunk-2": {
+        "final": {
+          "delta_pp": -4.666666666666666,
+          "ci95_pp": [
+            -11.666666666666663,
+            2.666666666666666
+          ]
+        }
+      },
+      "Combined minus Chunk-1": {
+        "final": {
+          "delta_pp": 8.666666666666664,
+          "ci95_pp": [
+            0.9999999999999996,
+            16.666666666666664
+          ]
+        }
+      },
+      "Combined minus Adaptive": {
+        "final": {
+          "delta_pp": -2.666666666666666,
+          "ci95_pp": [
+            -7.666666666666665,
+            2.333333333333333
+          ]
+        }
+      },
+      "Combined minus Error-only": {
+        "final": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            -3.9999999999999996,
+            4.333333333333332
+          ]
+        }
+      },
+      "Combined minus Dense": {
+        "final": {
+          "delta_pp": 1.333333333333333,
+          "ci95_pp": [
+            -2.9999999999999996,
+            5.333333333333332
+          ]
+        }
+      },
+      "Combined minus Single": {
+        "final": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            -4.333333333333332,
+            4.333333333333332
+          ]
+        }
+      },
+      "Combined minus Sparse": {
+        "final": {
+          "delta_pp": 1.333333333333333,
+          "ci95_pp": [
+            -0.6666666666666665,
+            3.6666666666666656
+          ]
+        }
+      }
+    }
+  },
+  "excluded_shift_seeds": [
+    13000,
+    13003,
+    13005,
+    13008,
+    13009,
+    13010,
+    13011,
+    13012,
+    13014,
+    13015,
+    13017,
+    13018,
+    13020,
+    13022,
+    13023,
+    13024,
+    13025,
+    13028,
+    13029,
+    13033,
+    13036,
+    13037,
+    13038,
+    13040,
+    13041,
+    13042,
+    13043,
+    13044,
+    13047,
+    13048,
+    13049,
+    13050,
+    13052,
+    13054,
+    13055,
+    13057,
+    13060,
+    13063,
+    13066,
+    13067,
+    13073,
+    13075,
+    13076,
+    13077,
+    13078,
+    13080,
+    13082,
+    13083,
+    13085,
+    13086,
+    13087,
+    13089,
+    13090,
+    13094,
+    13095,
+    13096,
+    13097
+  ],
+  "fits": [
+    42,
+    43,
+    44
+  ],
+  "test": {
+    "start": 13000,
+    "count": 100
+  },
+  "workers": 8,
+  "threshold": 3.0,
+  "trials": 13200
+}
