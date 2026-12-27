@@ -14,8 +14,8 @@ BLUE, RED, TEAL, INK, GREY = "#285D89", "#B44232", "#007669", "#182D3C", "#64758
 STEPS = np.arange(1, H + 1)
 
 
-def save(fig, root, name):
-    fig.savefig(root / name, dpi=160, bbox_inches="tight", pad_inches=.18)
+def save(fig, root, name, metadata=None):
+    fig.savefig(root / name, dpi=160, bbox_inches="tight", pad_inches=.18, metadata=metadata)
     plt.close(fig)
 
 
@@ -97,13 +97,19 @@ def trajectories(root, d):
         if j == 0:
             ax.set_ylabel("y (mm)")
             chart.set_ylabel("Error (mm)")
-    fig.suptitle(f"Reset {d['seed'][idx]}   /   plan issued at step {d['start'][idx]}   /   40 ms per command",
-                 y=1.035, fontsize=13, fontweight="bold")
+    title = "Predicted vs. Actual Block Trajectories"
+    fig.suptitle(title, y=1.035, fontsize=13, fontweight="bold")
     fig.legend(handles=[Line2D([], [], marker="o", color=RED, label="Simulator"),
                         Line2D([], [], marker="o", color=BLUE, ls="--", label="Ensemble forecast"),
                         Line2D([], [], marker="s", color=INK, ls="", mfc="none", label="Initial visual estimate")],
                loc="upper center", bbox_to_anchor=(.5, 1.01), ncol=3, frameon=False)
-    save(fig, root, "trajectories.png")
+    save(fig, root, "trajectories.png", metadata={
+        "Title": title,
+        "reset_seed": str(d["seed"][idx]),
+        "plan_start_step": str(d["start"][idx]),
+        "command_interval_ms": "40",
+        "horizon_steps": str(H),
+    })
 
 
 def main():
