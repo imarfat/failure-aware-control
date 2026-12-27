@@ -35,6 +35,18 @@ The single-model variant uses 172,255 distinct network parameters. Dense monitor
 | Prediction error reduction over stationary baseline | 67.9% |
 | CPU ensemble inference latency | 1.00 ms |
 
+### Robust pushing under lateral force
+
+The policy predicts commands relative to the direction from the block to the goal. Three rounds of corrective imitation combined learner rollouts with 400 clean demonstrations. The standard policy still has 21,272 parameters. A separate version adds five motion features and 640 weights.
+
+On 100 fresh starts across three training seeds, continuous replanning achieved **99.3% clean success and 94.0% success after a 50 N, 40 ms pulse**. Training on expert rollouts alone reached 93.3% after a pulse. The results leave the contribution of learner-state corrections uncertain.
+
+![Final holds and CPU inference time for nine controllers](docs/robust-cpu/benchmark.png)
+
+Adaptive execution with a four-command cap saved 10.8% of continuous inference time on disturbed trials. Replanning every two commands was faster and achieved 270 final holds against 266 for adaptive execution. The longer-history policy achieved the most disturbed holds (290/300) with continuous replanning.
+
+[Matched results](docs/experiments.md#robust-policy-results) · [Failure analysis](docs/experiments.md#iterative-imitation) · [Adaptive success](docs/robust-cpu/pulse-gain.gif) · [Adaptive failure](docs/robust-cpu/pulse-loss.gif)
+
 ### Learning from failed pushes
 
 A geometric expert took over at the first plan renewal after a lateral force pulse in failed policy rollouts. It recovered 329 of 366 training failures. Fine-tuning used the resulting 9,127 corrective labels alongside the original demonstrations.
@@ -134,4 +146,4 @@ bash scripts/efficient.sh report
 ```
 
 
-The [recovery training guide](docs/experiments.md#recovery-aware-policy-training) covers corrective demonstration collection, matched fine-tuning, pilot validation and the force benchmark.
+The [recovery training guide](docs/experiments.md#recovery-aware-policy-training) covers corrective demonstration collection, matched fine-tuning, pilot validation and the force benchmark. The [iterative imitation experiments](docs/experiments.md#iterative-imitation) use those checkpoints and archived traces for diagnosis, retraining and comparison on fresh resets.

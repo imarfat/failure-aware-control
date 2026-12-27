@@ -1525,6 +1525,148 @@ or an active correction after displacement. Continuous replanning
 gave the highest observed post-pulse final success. The dense
 single-model controller had similar measured inference cost.
 
+\section{Iterative Corrective Imitation}\label{sec:aggregation}
+
+\subsection{Expert Reference and Failure Attribution}
+
+On the 100 starts of Section~\ref{sec:recovery}, the scripted
+expert achieved 100 clean and 97 disturbed final holds with the same
+time limit. It observes the true block position. Its performance
+establishes feasibility for this expert under privileged sensing.
+
+The continuous recovery policy failed 195 of 300 pulse trials.
+Substitution of the exact block coordinates for the encoder output
+recovered 36 failures but reversed 27 successes. A further six
+failures achieved a hold after 15 additional commands. Among the
+remaining failures, 47 showed no finger contact and 51 had contact
+by the pulse command but none afterwards. The remaining 55 had
+ineffective corrections. These labels depend on the order of the
+counterfactual and contact checks. The extra commands serve diagnosis
+only.
+
+\subsection{Goal-Aligned Inputs and Actions}
+
+Let \(d_t=(g-\tilde b_t)/\|g-\tilde b_t\|_2\), with the denominator
+floored at \(10^{-7}\) metres. Define the rotation and offset
+\[
+ R_t=\begin{bmatrix}d_x&d_y\\-d_y&d_x\end{bmatrix},\qquad
+ (a_t,l_t)^\top=R_t(p_{t,xy}-\tilde b_t).
+\]
+The input contains the goal distance, \(a_t,l_t,p_{t,z}\), distance
+to the approach point, \(|l_t|\), horizontal gripper distance and
+the five components of \(q_t-q_{t-1}\), with planar increments
+expressed in this frame. The approach point is \(70\mm\) behind
+the block. The eight action targets use the frame at the start of
+the plan. The inverse mapping rotates the predicted planar commands
+back into table coordinates. Action components are clipped to
+\([-1,1]\) after each transformation.
+
+The longer history adds five components of \(q_{t-1}-q_{t-4}\)
+expressed in the same frame. For negative indices \(q_t=q_0\).
+The first layer gains \(5\cdot128=640\) weights. Both variants use
+the same two hidden layers, encoder and aggregate training samples.
+
+\subsection{Aggregation of Expert Queries}
+
+In round \(i\), let \(\pi_{i-1}\) control the robot until a sampled
+handoff \(h\). The expert observes each visited state, issues a
+label \(a_t^\star\) at every tick and takes control at \(h\).
+For a pulse on command \(k\), impose \(h\ge k+1\). Each round
+contains 96 clean and 96 disturbed episodes. The dataset evolves as
+\[
+ \mathcal D_i=\mathcal D_{i-1}\cup
+ \{(x_t,a^\star_{t:t+7},m_t)\}_{\text{round }i},
+ \qquad
+ m_{tj}=\mathbf 1\{t+j<T\}\mathbf 1\{j=0\ \text{or}\ t\ge h\}.
+\]
+The initial dataset contains 400 clean demonstrations. Before
+handoff, later queries reflect states reached by the learner.
+Only the current query is a valid expert action from that state.
+After handoff, the executed suffix provides consecutive expert
+commands. With \(\ell_{tj}=\|\hat a_{tj}-a^\star_{t+j}\|_1/3\),
+the loss per start is
+\[
+ L_t=\frac12\ell_{t0}+\frac12
+      \frac{\sum_{j=0}^7 m_{tj}\ell_{tj}}{\sum_{j=0}^7 m_{tj}} .
+\]
+
+\begin{example}{Labels Across a Handoff}
+If \(h=23\), the observation at tick 22 has only one valid target.
+The expert command at tick 23 depends on the learner's last action.
+The observation at tick 23 has eight valid targets. A start at
+tick 47 has three. In 576 mixed trajectories, 16\,181 commands
+came from the learner and 12\,619 from the expert.
+\end{example}
+
+A matched control executes the expert throughout, retaining the
+same handoff masks and optimizer schedule. The history comparison
+uses identical learner states and expert labels for both networks.
+
+\subsection{Shortening the Commitment After an Alarm}
+
+A four-command execution cap requires forecasts at ages one through
+three. At age four a new observation already starts a plan. At
+the first crossing \(e_j>\lambda E_j^{(1)}\), the controller
+discards the queued suffix and replans at each of the next eight
+ticks, including the alarm tick. It then resumes four-command
+execution. During continuous control no pending sequence needs
+monitoring. The controller suspends forecasting while retaining
+the current image at every tick. The detector uses the frozen
+scales of model 101 and \(\lambda=3\).
+
+\subsection{Matched Evaluation of the Aggregated Policies}
+
+After validation on 16 starts, each learned controller executed
+100 fresh starts with three policy seeds in each condition. The
+scripted expert achieved 100 clean and 99 disturbed final holds
+on these starts. All learned controllers used the same frozen
+visual encoder. Fixed and adaptive schedules used the same
+short-history policy trained on aggregated data.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Controller & Clean holds & Pulse holds & Pulse CPU (ms)\\
+\midrule
+Previous recovery policy & 164 & 120 & 21.12\\
+Expert rollouts only & 299 & 280 & 27.65\\
+Aggregated, continuous & 298 & 282 & 27.13\\
+Longer history, continuous & 294 & 290 & 28.10\\
+Fixed interval 8 & 267 & 79 & 6.30\\
+Fixed interval 4 & 283 & 211 & 11.68\\
+Fixed interval 2 & 296 & 270 & 22.34\\
+Adaptive, eight-command cap & 273 & 127 & 23.17\\
+Adaptive, four-command cap & 292 & 266 & 24.21\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Each count is out of 300. Inference times are episode means
+from single-threaded replay of the first 12 starts for all three
+fits, excluding simulation and rendering. Paired 95\% intervals
+resample whole starts 2\,000 times, preserving all three fits.
+
+Continuous execution gained 54.0 percentage points in disturbed
+success over the previous policy, with interval \([47.0,60.7]\).
+The difference from training on expert trajectories alone was
+\(0.7\) points, with interval \([-2.7,4.3]\). This comparison
+leaves the incremental benefit of learner-state queries uncertain.
+Longer history changed disturbed success by \(+2.7\) points
+\([-0.3,6.0]\) and clean success by \(-1.3\) points
+\([-3.0,0.0]\).
+
+The four-command adaptive controller detected 197 pulses within
+four observations. Its mean time to the next plan, including
+scheduled renewals, was \(25.9\) ms after the first affected
+observation. The two-command schedule required \(20.4\) ms.
+Adaptive execution saved \(10.8\%\) of continuous inference time
+on disturbed trials but cost \(8.4\%\) more than the two-command
+schedule. Relative to that schedule, the difference in disturbed
+final holds was \(-1.3\) percentage points \([-6.3,3.3]\).
+The experiment therefore provides no evidence of a recovery
+advantage at comparable inference cost.
+
 \section{Computational Requirements}
 
 The GPU benchmarks for the encoder and policies used an AMD Ryzen 7 6800H, approximately 14 GiB of

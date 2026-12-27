@@ -2,9 +2,9 @@
 
 The experiments measure expert execution, visual localization, closed-loop policy performance, offline action-conditioned prediction and adaptive replanning. The policy and forward-model benchmarks use different reset seeds and intervention schedules. Their sample counts refer to separate comparisons.
 
-**Reproduction** · [Environment](#runtime-environment) · [Demonstrations](#demonstration-generation) · [Encoder](#visual-encoder-training) · [Policies](#policy-training-and-evaluation) · [Forward dynamics](#forward-dynamics) · [Adaptive control](#adaptive-control) · [Sparse monitoring](#sparse-residual-monitoring) · [Recovery training](#recovery-aware-policy-training)
+**Reproduction** · [Environment](#runtime-environment) · [Demonstrations](#demonstration-generation) · [Encoder](#visual-encoder-training) · [Policies](#policy-training-and-evaluation) · [Forward dynamics](#forward-dynamics) · [Adaptive control](#adaptive-control) · [Sparse monitoring](#sparse-residual-monitoring) · [Recovery training](#recovery-aware-policy-training) · [Iterative imitation](#iterative-imitation)
 
-**Results** · [Scripted expert](#scripted-expert-results) · [Encoder](#encoder-results) · [GPU policies](#gpu-policy-benchmark) · [CPU policies](#cpu-policy-reference) · [Forecasts](#physical-prediction-errors) · [Replanning](#adaptive-control-results) · [CPU and CUDA](#paired-deployment-latency) · [Efficiency comparison](#efficiency-comparison) · [Force trials](#force-pulse-results)
+**Results** · [Scripted expert](#scripted-expert-results) · [Encoder](#encoder-results) · [GPU policies](#gpu-policy-benchmark) · [CPU policies](#cpu-policy-reference) · [Forecasts](#physical-prediction-errors) · [Replanning](#adaptive-control-results) · [CPU and CUDA](#paired-deployment-latency) · [Efficiency comparison](#efficiency-comparison) · [Force trials](#force-pulse-results) · [Robust policies](#robust-policy-results)
 
 ## GPU policy benchmark
 
@@ -656,3 +656,110 @@ Continuous replanning achieved the highest post-pulse final success with the rec
 Each replay uses the lowest reset and then lowest policy seed with the indicated change in final outcome. The renderer reapplies the force and checks the recorded gripper and block positions to 1 μm. The pulse is identical within a pair. The policies can reach different states before it acts.
 
 [Matched scores](recovery-cpu/test.json) · [CPU timing](recovery-cpu/latency.json) · [Replay metadata](recovery-cpu/examples.json) · [Test lock](recovery-cpu/test-lock.json)
+
+## Iterative imitation
+
+### Expert reference and failure diagnosis
+
+The scripted expert reached the final hold on 100/100 clean starts and 97/100 disturbed starts from the previous force benchmark (18000–18099). It used the same 50-command horizon and 50 N lateral pulse, with exact block coordinates. Repeating the deterministic expert for each fitted policy would duplicate observations. Its score measures feasibility with privileged state.
+
+The prior recovery policy failed 195 of 300 continuous-replanning pulse trials. Replaying the saved commands reproduced the block trajectory within 10 nm. The diagnosis assigns one primary label per failure, in the following priority order.
+
+| Diagnostic category | Cases | Operational test |
+| --- | ---: | --- |
+| Perception-sensitive | 36 | Replacing visual estimates with exact block coordinates throughout the episode yielded a final hold |
+| Insufficient remaining time | 6 | Continuing the same visual policy for 15 extra commands yielded a final hold at command 65 |
+| Incorrect approach | 47 | No block–finger contact occurred during the episode |
+| Lost contact | 51 | Contact occurred before or during the pulse command and never resumed afterwards |
+| Ineffective correction | 55 | Contact occurred, but the episode failed and met none of the preceding criteria |
+
+These are diagnostic proxies. They do not uniquely identify causes. Before prioritization, ten failures recovered with extra time, 56 never touched the block and 62 lost contact. The exact-position intervention also reversed 27 successes, raising the net total from 105 to 114. Median per-episode median localization error across failures was 1.38 mm. No archived evaluation trajectory supplied training labels.
+
+[Expert reference](robust-cpu/expert.json) · [Failure counts](robust-cpu/diagnosis.json) · [Per-trial flags](robust-cpu/diagnosis.csv)
+
+### Training and validation
+
+The DAgger-style procedure collects three rounds of 192 fresh episodes each (20000–20575). Each round alternates clean and pulse trials and rotates the three source policies. The first round uses the prior recovery policies. Later rounds use the preceding round's aligned policies. The learner executes the first command of each predicted chunk until a seeded handoff. The handoff is drawn uniformly from ticks 4–43 on clean trials and from the first affected observation through tick 43 on pulse trials.
+
+The scripted expert observes the learner states and supplies a label at every tick. Before takeover, only the immediate action is supervised. After takeover, all available commands up to eight enter the loss. Every round retains all previous queries and 400 successful clean demonstrations. Failed mixed rollouts also contribute expert labels. The encoder and dynamics remain frozen. No expert state or intervention metadata enter the policy.
+
+The policy uses the original two 128-unit hidden layers and eight-command horizon. The input describes the gripper and its motion relative to the estimated block-to-goal direction. The network predicts actions in that frame. Training clips projected action components to the output range. Deployment rotates predictions back to the world frame and clips normalized commands. The first round trains from scratch for 30 epochs with AdamW at 0.001. Subsequent rounds continue for 12 epochs each at 0.00045. Batch size is 256 and weight decay is 0.0001. The loss weights the first-step absolute error and the masked chunk mean equally. All policies use their final epoch.
+
+The expert-only training control executes the expert throughout the same episodes with identical masks, initialization seeds, architecture and optimizer schedule. The history experiment uses the exact aggregated observations and labels from the aligned learner. Five additional inputs encode displacement from tick *t* − 4 to *t* − 1. The first available observation supplies missing history at reset.
+
+### Development checks
+
+All checks below use validation resets 21000–21015. Counts from different numbers of policy seeds have different denominators.
+
+| Continuous controller | Clean holds | Pulse holds |
+| --- | ---: | ---: |
+| Prior recovery policy, seed 42 | 7/16 | 7/16 |
+| First round, world coordinates, seed 42 | 0/16 | 0/16 |
+| First round, aligned coordinates, seed 42 | 0/16 | 0/16 |
+| Second round, aligned coordinates, seed 42 | 12/16 | 8/16 |
+| Third round, aligned coordinates, three seeds | 48/48 | 42/48 |
+| Third round, extended history, three seeds | 48/48 | 44/48 |
+| Expert-only control, three seeds | 48/48 | 44/48 |
+
+The expert's internal phase can lag a learner already descending behind the block. A separate first-round check advanced the teacher to descent when the gripper was low, behind and laterally aligned. This produced 16/16 clean and 15/16 pulse holds for seed 42. The main three-round comparison retains the original teacher, avoiding a change in labeling between rounds. The single-seed check is exploratory.
+
+On identical expert validation trajectories, mean first-command absolute error changed from 0.0539 to 0.0538 during approach, 0.0254 to 0.0298 during contact, 0.0219 to 0.0238 during active pushing and 0.0840 to 0.0878 in the eight observations following the pulse. These subsets overlap. The history variant has 21,912 parameters against 21,272 in the aligned model.
+
+The eight-command adaptive rule achieved 15/16 clean and 6/16 pulse holds for seed 42. The alternative caps execution at four commands. A threshold crossing during the first three commands interrupts the plan and starts eight ticks of continuous control. The controller then resumes four-command execution. Both use identical frozen single-model residual thresholds from the sparse monitoring experiment. The four-command version forecasts only the three eligible steps and suspends forecasts while replanning continuously. All frames remain available for replanning.
+
+Across three seeds this rule achieved 45/48 clean and 40/48 pulse holds in validation. Fixed intervals of two and four achieved 45/48 and 36/48 pulse holds respectively. On 18 pulse replays, mean inference cost was 24.47 ms for the four-command adaptive rule, 27.81 ms for continuous and 22.74 ms for two-command execution. The fresh benchmark includes both adaptive rules and both history lengths.
+
+[Training logs](robust-cpu/training.json) · [Validation](robust-cpu/validation.json) · [Phase errors](robust-cpu/history-errors.json) · [Pilot timing](robust-cpu/pilot-latency.json)
+
+### Reproducing the optimization experiments
+
+The CPU runs use the existing demonstration directory, recovery checkpoints and archived recovery test traces. Set a fresh suffix to preserve existing outputs. The scripts use one PyTorch thread per worker. The default worker count is eight.
+
+```bash
+cd ~/failure-aware-wam
+export WAM_SUFFIX=-repeat
+bash scripts/robust.sh diagnosis
+bash scripts/robust.sh first
+bash scripts/robust.sh aggregate
+bash scripts/robust.sh controls
+bash scripts/robust.sh history
+bash scripts/robust.sh adaptive
+bash scripts/robust.sh test
+bash scripts/robust.sh report
+```
+
+The main output is `runs/robust-cpu` plus the selected suffix. The expert-only and phase synchronization checks use `runs/robust-expert` and `runs/robust-sync` with that suffix. Each round stores its own training inputs, model checkpoints and losses. Testing locks the validation summaries, controller list, thresholds and checkpoint hashes before recording any test trajectory. A repeated test command reuses completed traces.
+
+### Robust policy results
+
+The held-out comparison uses 100 resets (22000–22099), each paired across three policy seeds and nine controllers. All 5,400 learned-policy trials passed the intervention and matching checks. The scripted expert achieved 100/100 clean and 99/100 disturbed holds on the same starts with privileged sensing.
+
+Each hold count is out of 300. Final success requires the last five observations within 30 mm of the goal and a valid block trajectory throughout the 50 commands. Recovery counts any five consecutive observations within tolerance from the first affected observation onward. A recovered block can subsequently leave the goal.
+
+| Controller | Clean final | Pulse final | Recovered | Pulse CPU ms/episode | Pulse p95 ms/tick |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Previous recovery policy, continuous | 164 | 120 | 150 | 21.12 | 0.492 |
+| Expert rollouts only, continuous | 299 | 280 | 281 | 27.65 | 0.660 |
+| DAgger, continuous | 298 | 282 | 282 | 27.13 | 0.623 |
+| DAgger, longer history, continuous | 294 | 290 | 290 | 28.10 | 0.641 |
+| Fixed 8 | 267 | 79 | 82 | 6.30 | 0.904 |
+| Fixed 4 | 283 | 211 | 212 | 11.68 | 0.913 |
+| Fixed 2 | 296 | 270 | 270 | 22.34 | 0.946 |
+| Adaptive, 8-command cap | 273 | 127 | 129 | 23.17 | 0.977 |
+| Adaptive, 4-command cap | 292 | 266 | 267 | 24.21 | 0.761 |
+
+The fixed and adaptive rows share the short-history DAgger weights. Timings use one CPU thread and each controller's recorded observations on the first 12 resets across three fits. Rendering and physics are excluded. No replay tick exceeded 40 ms.
+
+Paired differences below use 95% percentile intervals from 2,000 bootstrap samples of whole resets (seed 42). Each sample retains all three fits. These intervals describe variation across starts conditional on the trained policies.
+
+- Continuous DAgger gained 54.0 percentage points in pulse success over the previous policy [47.0, 60.7]. Its gain over the matched expert-only training control was 0.7 points [−2.7, 4.3]. The comparison does not isolate a benefit from learner-state queries.
+- Longer history gained 2.7 points on pulses [−0.3, 6.0] and lost 1.3 points on clean trials [−3.0, 0.0]. The phase errors and held-out results give limited evidence for adding history.
+- The four-command adaptive rule reduced CPU time relative to continuous control by 14.0% on clean episodes and 10.8% on pulses. It lost 5.3 points in pulse success [−9.7, −1.0]. Relative to fixed 2 it cost 8.4% more, with a final success difference of −1.3 points [−6.3, 3.3] and a recovery difference of −1.0 point [−6.0, 3.7]. Its 18.3-point gain over fixed 4 [12.7, 24.3] required more than twice the inference time.
+
+The four-command rule detected 197/300 pulses within four observations, with a median delay of 40 ms among detections. It raised 37 alarms in 4,131 clean plans. The eight-command rule detected 146/300 and raised 18 alarms in 2,100 clean plans. Including scheduled renewals, mean time from the first affected observation to a new plan was 25.9 ms for the four-command rule, 20.4 ms for fixed 2 and zero for continuous execution. Fixed 2 provided the strongest observed balance near the adaptive inference budget.
+
+[Comparison plot](robust-cpu/benchmark.png) · [Paired results](robust-cpu/results.json) · [Episodes](robust-cpu/episodes.csv) · [Replay timings](robust-cpu/latency.json) · [Frozen inputs](robust-cpu/test-lock.json)
+
+The videos compare fixed 2 on the left with the four-command adaptive rule on the right. They show opposite outcomes on reset 22003 with the same pulse and different policy fits. Selection favors early alarms in trials where the two outcomes differ. These examples illustrate individual responses.
+
+[Adaptive success](robust-cpu/pulse-gain.gif) · [Adaptive failure](robust-cpu/pulse-loss.gif) · [Replay parameters](robust-cpu/examples.json)
