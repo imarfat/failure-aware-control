@@ -275,7 +275,7 @@ same location. Rotation, friction and hidden contacts remain ambiguous.
 \end{tikzpicture}
 
 {\small The forecast starts from the observation used to issue the plan.
-The red feedback path represents the proposed adaptive controller.}
+The red feedback path marks an early replacement by the adaptive controller.}
 \end{center}
 
 \begin{example}{Resolution of the Camera}
@@ -398,13 +398,13 @@ two commands, the observed error triggers immediate replacement
 despite the low disagreement.
 \end{example}
 
-\section{Proposed Decision Rule and Calibration}
+\section{Decision Rule and Calibration}
 
-The following rule specifies an extension to fixed-interval execution.
-The policy experiments use scheduled renewals. The offline forecast
-experiments measure residuals and disagreement without changing the
-commands. Neither experiment measures the recovery rate of the
-adaptive controller.
+At each control tick the adaptive controller encodes the current image.
+The active forecast remains fixed until the plan expires or an alarm
+causes replacement. A single encoder evaluation supplies the position
+for the residual and, on renewal, the policy and forward models.
+The detector receives no simulator position or disturbance schedule.
 
 Forecast error generally depends on how far ahead the model predicts.
 The calibration protocol requires clean, closed-loop rollouts in which the policy
@@ -417,13 +417,14 @@ and \(u_j\), each bounded below by \(1\mm\). The decision score is
 A large disagreement shortens the commitment even when the observation
 agrees with the mean. Grouping observed errors by disagreement
 quartile tests whether larger spreads correspond to larger deviations.
-An error-only rule isolates the contribution of disagreement.
+Removing the disagreement trigger while retaining the other two
+isolates its contribution to the replacement decision.
 
 \begin{definition}[Stalled push]
 Let \(\tilde d_t=\|\tilde b_t-g\|_2\). A push is stalled if
 \(\tilde d_t>30\mm\), the gripper has been within \(65\mm\) horizontally
 of the estimated block centre and at pushing height (within \(15\mm\)
-of the nominal contact height) throughout observations \(t-3,\ldots,t\),
+of the nominal contact height of \(421\mm\)) throughout observations \(t-3,\ldots,t\),
 and \(\tilde d_{t-3}-\tilde d_t<5\mm\).
 \end{definition}
 
@@ -451,7 +452,10 @@ The calibration criterion selects the smallest
 \(\lambda\in\{1,1.5,2,3,\infty\}\) satisfying (\ref{eq:budget}) on
 separate validation rollouts with early replacements on fewer than
 \(10\%\) of clean plans, including stalls. If no value qualifies, the
-rule is infeasible under these constraints. Age-wise quantiles alone
+rule is infeasible under these constraints. In this case a diagnostic
+comparison uses the smallest finite multiplier satisfying the clean
+interruption limit alone, or \(1.5\) if none does. Diagnostic results
+cannot establish feasibility. Age-wise quantiles alone
 cannot guarantee a low episode alarm rate under repeated testing.
 
 \chapter{Simulation and Training}
@@ -524,7 +528,7 @@ quantities include the gripper pose, block labels, goal, intended and
 applied commands, intervention times and reset seed. Variants of a
 start belong to the same partition. The validation and test sets each
 contain 100 distinct starts. The scripted expert evaluation
-(Section~\ref{sec:expert}) uses a further 50 starts. Calibration of the proposed interruption
+(Section~\ref{sec:expert}) uses a further 50 starts. Calibration of the interruption
 rule requires an independent set of clean starts.
 
 The encoder uses all valid training frames. Imitation uses successful
@@ -659,7 +663,7 @@ A controlled comparison holds the encoder, observations, command limits,
 demonstrations and episode horizon fixed. The single-step behavioural
 cloning (BC) policy predicts one Cartesian triple. Its loss uses
 \(K=1\). Fixed-interval and continuous control share an eight-command
-policy. The proposed adaptive controller adds a forecast and an
+policy. The adaptive controller adds a forecast and an
 interruption rule to that policy. The table gives the theoretical call counts
 for 50 commands. Section~\ref{sec:policies} compares the single-step,
 eight-command and continuous schedules.
@@ -754,9 +758,11 @@ For a shift at observation \(k\), define recovery time as
  \max_{0\le i<5}d_{k+j+i}\le30\mm\}.
 \]
 An empty set indicates no recovery within the episode. The median
-recovery time is conditional on recovery. For the proposed detector,
-an early alarm within four observations of a shift counts as a detected
-event. A scheduled renewal can rescue a push without detecting the
+recovery time is conditional on recovery. For a shift the detection window is
+\(k,\ldots,k+3\). For command loss it is \(k+1,\ldots,k+4\),
+since the missing command first affects observation \(k+1\).
+The first interruption in each window defines the delay relative
+to its first observation. Misses have no finite delay. A scheduled renewal can rescue a push without detecting the
 shift. Alarm delay, missed events and false alarms during clean or
 masked observations therefore complement final success.
 
@@ -767,9 +773,11 @@ validation starts per epoch and 100 matched test starts. The fixed
 intervals are two, four and eight commands. For each reset, the paired
 difference in success is averaged over training seeds. Resampling
 the retained reset groups with replacement 2,000 times gives a
-95\% percentile interval. For the proposed adaptive controller, omitting disagreement or the
-stall test in separate comparisons would isolate their respective
-contributions under the same calibration budget.
+95\% percentile interval. The adaptive ablations omit one trigger at a time
+and include a residual-only controller. All variants retain the same
+scale estimates, threshold, model calls per plan and minimum interval.
+An interruption may have several causes but discards a single suffix.
+Commands left over at the episode boundary are excluded.
 
 \section{Policy Results on the CPU}\label{sec:policies}
 
@@ -1041,6 +1049,218 @@ Each disturbed trajectory shares its initial state and intended actions
 with its control. Equation~(\ref{eq:roll}) therefore produces exactly
 the same spread for both. Spread can rank some clean forecasts by
 difficulty, but cannot distinguish the two outcomes of a matched plan.
+
+\section{Adaptive Replanning in Closed Loop}\label{sec:adaptive}
+
+The comparison uses frozen policy pairs trained with seeds 42, 43 and
+44. All methods share the encoder. Each monitored plan uses the same
+ensemble trained with seeds 101, 202 and 303. The CPU executes the
+GPU-trained networks in single precision. Calibration, validation
+and testing use disjoint resets.
+
+\subsection{Threshold Selection}
+
+For each policy, 40 clean starts (7000--7039) supply the reference
+distributions. Each episode contains six complete plans and the first
+two commands of a seventh. Before issuing the final command the
+controller observes age one of the seventh plan. This gives
+\(40(6\cdot7+1)=1\,720\) samples per policy, with 280 at age one
+and 240 at each of ages two through seven. The policies have separate
+scale estimates and share a single multiplier.
+
+Validation uses starts 8000--8011 and all four conditions. Four
+starts are excluded from the shifted validation comparison because
+at least one placement causes overlap. Warm-up uses reset 6999.
+Continuous replanning on clean validation episodes sets the allowance
+at \(B=35.57\ms\) per 50 commands. The following table gives early
+interruptions on clean plans and mean episode inference times in
+milliseconds, measured serially.
+
+\begin{center}
+\small
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+\(\lambda\) & Interruptions & Clean & Shift & Loss & Mask\\
+\midrule
+1 & 96/311 & 43.18 & 45.80 & 46.44 & 45.96\\
+1.5 & 47/280 & 42.10 & 43.11 & 44.92 & 43.89\\
+2 & 30/268 & 41.55 & 41.96 & 44.63 & 44.62\\
+3 & 9/256 & 40.80 & 41.06 & 45.17 & 42.97\\
+\(\infty\) & 8/256 & 40.69 & 40.71 & 43.28 & 42.75\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Every candidate met the \(40\ms\) 95th-percentile tick constraint.
+None met the cumulative budget. Even at \(\lambda=\infty\) every
+tick requires a visual estimate and each new plan requires a forecast.
+The diagnostic rule uses \(\lambda=3\), the smallest finite value
+below the clean interruption cap. The fixed interval selected on
+disturbed validation episodes was two commands. Both decisions
+precede scoring on test starts 9000--9099.
+
+\subsection{Matched Outcomes}
+
+Ten controllers, three training seeds, four conditions and 100 starts
+give 12\,000 episodes. In 59 starts the lateral shift caused overlap
+for at least one controller or seed. The paired comparison retains
+\(41\cdot3=123\) shifted trials per method and 300 trials for each
+other condition. The first four columns count successful final holds.
+The last counts any qualifying hold after displacement.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Controller & Clean & Shift & Loss & Mask & Recovered\\
+\midrule
+Single-step BC & 70 & 14 & 83 & 88 & 16\\
+Every eight & 207 & 9 & 180 & 183 & 10\\
+Every four & 256 & 21 & 225 & 213 & 22\\
+Every two & 238 & 24 & 209 & 193 & 25\\
+Continuous & 171 & 20 & 152 & 149 & 26\\
+Adaptive & 209 & 23 & 172 & 188 & 24\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Adaptive control achieved 14, 5 and 4 shifted final holds for the
+three policy seeds. Relative to the selected two-command interval,
+the difference was \(-0.81\) percentage points with a paired 95\%
+interval of \([-11.38,9.76]\). Against uninterrupted eight-command
+execution, the difference was \(11.38\) points with interval
+\([4.07,20.33]\). Median recovery times conditional on recovery were
+\(900\ms\) for adaptive control, \(680\ms\) for the two-command
+interval and \(580\ms\) for continuous replanning. The exclusions
+limit these estimates to starts valid for every method.
+
+\begin{example}{Two Interruptions with Different Outcomes}
+For policy seed 42 and reset 9004, the shift at observation 18 gave
+\(e_2=39.28\mm\). The age-two scale was \(E_2=4.12\mm\), so
+\(e_2/E_2\simeq9.54>3\). The controller discarded six commands,
+replanned again at observation 20 and finished \(21.88\mm\) from
+the goal. Fixed eight-command execution finished \(38.65\mm\) away.
+
+On reset 9018 the shift occurred at observation 17. The minimum
+interval delayed replacement by one tick. At observation 18 the
+residual reached \(40.83\mm\). Adaptive control finished
+\(115.12\mm\) from the goal, while fixed execution finished
+\(14.03\mm\) away. Detecting displacement does not guarantee that
+the replacement policy can recover.
+\end{example}
+
+\subsection{Detection and Ablations}
+
+The full rule detected 78 of 123 displacements and 158 of 300
+command losses. Among detections the mean delays were \(22.05\ms\)
+and \(79.24\ms\), respectively. The corresponding medians were zero
+and \(80\ms\). Zero denotes an alarm at the first affected observation.
+The table reports detections, shifted final holds, early interruptions
+per clean plan and episodes with an alarm during the three masked frames.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Triggers & Shift & Loss & Holds & Clean & Mask\\
+\midrule
+All & 78 & 158 & 23 & 273/2247 & 207\\
+Without residual & 34 & 155 & 9 & 273/2247 & 147\\
+Without spread & 78 & 158 & 23 & 273/2247 & 204\\
+Without stall & 63 & 40 & 24 & 9/2102 & 150\\
+Residual only & 63 & 40 & 24 & 9/2102 & 147\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Removing the residual trigger reduced shifted final success by
+\(11.38\) percentage points (paired 95\% interval \([4.07,19.53]\)).
+Omitting disagreement left shifted success unchanged. Stall detection
+contributed to 263 clean interruptions. The clean interruption rate
+increased from \(3.52\%\) on validation to \(12.15\%\) on test,
+exceeding the \(10\%\) target. Removing the stall trigger reduced the
+test rate to \(0.43\%\), with fewer timely alarms during command loss.
+The ablations use a common threshold without recalibration.
+
+\subsection{Deployment Cost}
+
+The closed-loop CPU tests used eight parallel simulation workers.
+To isolate inference cost, a separate serial measurement replays the
+first 12 retained resets per condition and policy seed with one
+PyTorch thread. The 36 shifted replays per method give the following
+mean episode and 95th-percentile tick times in milliseconds. Calls
+and discarded commands are means over all 123 shifted test episodes.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Controller & Episode & Tick P95 & Policy calls & Discarded\\
+\midrule
+Single-step BC & 19.35 & 0.405 & 50 & 0\\
+Every eight & 4.82 & 0.392 & 7 & 0\\
+Every four & 9.07 & 0.393 & 13 & 48\\
+Every two & 17.80 & 0.394 & 25 & 144\\
+Continuous & 19.39 & 0.409 & 50 & 343\\
+Adaptive & 26.04 & 1.483 & 7.96 & 9.93\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Adaptive control used fewer policy calls than continuous execution
+but required more inference time. The serial replays exclude physics
+and rendering and use recorded inputs. The closed-loop validation
+measurements alone determine eligibility under (\ref{eq:budget}).
+
+\subsection{Paired CPU and CUDA Inference}
+
+A separate timing experiment replays the same ordered observations
+on one CPU thread and on an NVIDIA RTX 3060 Laptop GPU. Each device
+uses PyTorch 2.11.0, batch size one, the same weights and the same
+decision rule. The CPU runs first. CUDA synchronization at each
+timing boundary includes the time required for queued operations
+to complete. A recorded observation determines the next input
+independently of the command computed during replay.
+
+Let \(c_{i,t}^{(d)}\) be the inference time for tick \(t\) of
+episode \(i\) on device \(d\). For each controller and condition,
+the mean episode time and device ratio are
+\[
+ \bar C_d=\frac{1}{36}\sum_{i=1}^{36}\sum_{t=0}^{49} c_{i,t}^{(d)},
+ \qquad
+ R=\frac{\bar C_{\mathrm{CUDA}}}{\bar C_{\mathrm{CPU}}}.
+\]
+The table gives adaptive inference times in milliseconds. The
+percentiles use the 1\,800 individual ticks per condition and device.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{Mean per episode} & \multicolumn{2}{c}{P95 per tick} & \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Condition & CPU & CUDA & CPU & CUDA & \(R\)\\
+\midrule
+Clean & 25.870 & 91.783 & 1.520 & 9.384 & 3.55\\
+Lateral shift & 27.700 & 100.042 & 1.588 & 9.602 & 3.61\\
+Command loss & 26.872 & 101.572 & 1.528 & 9.526 & 3.78\\
+Occlusion & 26.638 & 101.227 & 1.529 & 9.602 & 3.80\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The CPU required less time in all 40 controller--condition pairs.
+Mean policy call counts matched between devices in every pair.
+For shifted trials, continuous replanning required \(20.469\ms\)
+on the CPU and \(45.650\ms\) on CUDA. Adaptive monitoring therefore
+increased episode time on both devices.
+
+Across 72\,000 timed ticks per device, the largest inference times
+were \(3.034\ms\) on the CPU and \(13.503\ms\) on CUDA. Both are
+below the \(40\ms\) tick deadline. These measurements exclude
+rendering and physics. They characterize serial deployment latency
+for this workload and do not determine batched training throughput
+or closed-loop success.
 
 \section{Computational Requirements}
 

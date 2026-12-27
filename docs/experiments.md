@@ -1,10 +1,10 @@
 # FetchPush experiments and reproduction guide
 
-The experiments measure expert execution, visual localization, closed-loop policy performance and offline action-conditioned prediction. The policy and forward-model benchmarks use different reset seeds and intervention schedules. Their sample counts refer to separate comparisons.
+The experiments measure expert execution, visual localization, closed-loop policy performance, offline action-conditioned prediction and adaptive replanning. The policy and forward-model benchmarks use different reset seeds and intervention schedules. Their sample counts refer to separate comparisons.
 
-**Reproduction** · [Environment](#runtime-environment) · [Demonstrations](#demonstration-generation) · [Encoder](#visual-encoder-training) · [Policies](#policy-training-and-evaluation) · [Forward dynamics](#forward-dynamics)
+**Reproduction** · [Environment](#runtime-environment) · [Demonstrations](#demonstration-generation) · [Encoder](#visual-encoder-training) · [Policies](#policy-training-and-evaluation) · [Forward dynamics](#forward-dynamics) · [Adaptive control](#adaptive-control)
 
-**Results** · [Scripted expert](#scripted-expert-results) · [Encoder](#encoder-results) · [GPU policies](#gpu-policy-benchmark) · [CPU policies](#cpu-policy-reference) · [Forecasts](#physical-prediction-errors)
+**Results** · [Scripted expert](#scripted-expert-results) · [Encoder](#encoder-results) · [GPU policies](#gpu-policy-benchmark) · [CPU policies](#cpu-policy-reference) · [Forecasts](#physical-prediction-errors) · [Replanning](#adaptive-control-results) · [CPU and CUDA](#paired-deployment-latency)
 
 ## GPU policy benchmark
 
@@ -293,3 +293,138 @@ The launcher writes to `runs/dynamics-gpu/` or `runs/dynamics-cpu/` and appends 
 | `forecasts.npz`, `forecasts.csv` | Member trajectories, ensemble estimates and per-step scores |
 | `results.json` | Physical, visual and gripper errors, spread, rank correlations, intervals and latency |
 | `accuracy.png`, `trajectories.png`, `disagreement.png` | Validation curves, prediction errors, paired paths and uncertainty analysis |
+
+## Adaptive control
+
+The [control configuration](../configs/adaptive.toml) uses the frozen encoder, single-step and eight-command policies from the GPU policy benchmark and the three GPU-trained forward models. The same ensemble serves every policy seed. Only the encoder estimate, gripper coordinates and goal enter the controller. Physical positions, contact labels and event times are available to the scorer.
+
+### Decisions and data splits
+
+The controller encodes one image per tick. Each new plan produces eight open-loop predictions. At age *j*, the residual is the planar distance between the current estimate and prediction *j*. Spread is the square root of the trace of the sample covariance of the three predicted block positions.
+
+| Resets | Use |
+| --- | --- |
+| 6999 | Timing warm-up |
+| 7000–7039 | Per-policy 95th percentiles of clean residual and spread at ages 1–7, each floored at 1 mm |
+| 8000–8011 | Closed-loop validation of the threshold grid and fixed intervals in all four conditions |
+| 9000–9099 | Held-out matched evaluation after recording the threshold and input hashes |
+
+An early replacement requires at least two executed commands. Either signal can trigger if it exceeds its age-specific scale times the multiplier. A stall can trigger from age three. Four observations must place the gripper within 65 mm horizontally and 15 mm vertically of the 421 mm pushing height. The estimated goal distance must exceed 30 mm and have decreased by less than 5 mm over those three intervals. Replacement clears stall history, retains the preceding observation for displacement estimation and immediately sends the new first command. Expiry at age eight is a scheduled renewal.
+
+The validation budget equals the mean clean inference time of continuous replanning per episode. The smallest multiplier in {1, 1.5, 2, 3, ∞} must meet that budget and the 40 ms p95 tick limit in each condition, with interruptions on fewer than 10% of clean plans. Infinity disables the two numerical thresholds but retains stalls. If no candidate qualifies, the diagnostic run uses the smallest finite multiplier below the clean interruption cap, or 1.5 if none passes the cap. This fallback does not satisfy the deployment criterion. The fixed comparator maximizes pooled disturbed validation success among intervals within budget, breaking ties by lower cost.
+
+### Running the benchmark
+
+The full profile uses policy training seeds 42–44. The smaller reference uses seed 42. Each tests 100 starts, four conditions and ten controllers. The CPU profile uses the same checkpoints as CUDA. With the prerequisite models in place, each command below creates a separate run.
+
+```bash
+bash scripts/adaptive.sh all cpu full
+bash scripts/adaptive.sh all gpu full
+```
+
+The CPU launcher uses eight simulation workers by default. `WAM_WORKERS=1` selects serial execution. CUDA uses one worker and requires a successful GPU probe. To repeat an experiment in a new directory, prefix the command with `WAM_SUFFIX=-repeat`. The stage names are `calibrate`, `trials`, `score`, `latency` and `report`. After calibration, `bash scripts/adaptive.sh resume cpu full` preserves complete traces, checks the frozen manifest and decision hashes and regenerates missing trials with the original worker count. An incomplete calibration requires a fresh run directory.
+
+### Deployment timing
+
+The deployment comparison replays each controller's recorded RGB frames, gripper positions and goals on both devices, using one frozen decision and identical checkpoints. It requires the complete source run. For a CPU source run the command is
+
+```bash
+bash scripts/adaptive.sh compare cpu full
+```
+
+The comparison uses the first 12 retained resets per condition and policy seed, with a warm-up replay for each controller. Timings include image conversion, transfers, encoding, monitoring, policy calls, forecasts and command dispatch at batch size one. CUDA synchronizes at both timing boundaries. Fixed controllers only encode frames needed for the next renewal. Replayed commands do not alter the recorded observations. Independent closed-loop runs can differ across devices, including the number of valid shifts.
+
+Validation measures the live control loop serially. Parallel simulation timings include worker contention and remain in the trace summaries. Serial replay excludes rendering and physics. The validation measurements alone determine threshold eligibility.
+
+### Scoring and ablations
+
+Invalid placements exclude the reset from every shifted comparison across controllers and policy seeds. The other conditions retain it. Recovery is the first five-observation hold beginning at or after the event. Recovery time measures the interval from onset to the first observation of that hold and excludes unrecovered trials. Final success requires the last five observations to qualify and the block to stay on the table.
+
+A detection is the first interruption at observations *k* through *k* + 3 for a shift or *k* + 1 through *k* + 4 for command loss. Delays start at the first affected observation. Zero delay means the same tick. The score measures temporal coincidence, including stalls. Clean false alarms count early replacements per issued plan. The mask metric counts episodes with an alarm during the three obscured frames. Leftover commands at termination do not count as discards.
+
+The ablations remove the residual, disagreement or stall trigger individually and include a residual-only rule. They share the full controller's scales and threshold. All retain forecast computation. Paired 95% intervals resample complete resets 2,000 times with seed 42 after averaging policy-seed differences. The paired replays prioritize no pre-event interruption, detection within the window, different outcomes from fixed eight-command execution, then the lowest training and reset seeds. Each replay checks the block and gripper positions against the trace to 1 micrometre.
+
+### Recorded outputs
+
+Each `runs/adaptive-<device>-<profile>/` contains the following files.
+
+| File | Contents |
+| --- | --- |
+| `manifest.json`, `calibration.csv` | Checkpoint hashes, partitions, device and per-age calibration observations |
+| `validation.json`, `decision.json`, `test.json` | Validation timings and outcomes, eligibility, selected multiplier, scales and locked test configuration |
+| `test/*.npz`, `episodes.csv` | Images, state, actions, timing samples, episode scores and adaptive detector traces. Alarm bits 1, 2 and 4 indicate residual, spread and stall |
+| `results.json` | Matched scores, excluded resets, per-seed outcomes and paired differences |
+| `latency*.npz`, `latency.json` | Single-device replay timings and summaries |
+| `paired-latency*.npz`, `paired-latency.json` | CPU and CUDA timings, distribution summaries and CUDA-to-CPU ratios from the comparison command |
+| `examples.json`, `shift-*.gif`, `benchmark.png` | Demonstration metadata, paired replays and performance comparison |
+
+## Adaptive control results
+
+The CPU experiment covered 12,000 episodes across policy seeds 42–44 and resets 9000–9099. All ten controllers shared the event time and direction for each reset. In 59 resets at least one shift caused penetration. Excluding those resets for all methods left 41 matched starts × 3 policies = 123 shifted trials per controller. The other conditions each retained 300 trials per controller.
+
+**Validation.** The continuous controller set a 35.57 ms allowance per episode. All adaptive candidates met the 40 ms p95 tick limit, but each exceeded the episode allowance. The diagnostic multiplier of 3 interrupted 9 of 256 clean validation plans and required 40.80–45.17 ms per episode across conditions. Validation selected the two-command interval as the fixed comparator.
+
+**Closed-loop outcomes.** The first four columns report final holds. Recovery counts any qualifying hold after the shift. Times are medians among recoveries. Discards are mean commands per shifted episode, excluding the terminal suffix.
+
+| Controller | Clean /300 | Shift /123 | Loss /300 | Mask /300 | Recovered /123 | Recovery ms | Discards |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Single-step BC | 70 | 14 | 83 | 88 | 16 | 680 | 0 |
+| Every 8 | 207 | 9 | 180 | 183 | 10 | 920 | 0 |
+| Every 4 | 256 | 21 | 225 | 213 | 22 | 840 | 48 |
+| Every 2 | 238 | 24 | 209 | 193 | 25 | 680 | 144 |
+| Continuous | 171 | 20 | 152 | 149 | 26 | 580 | 343 |
+| Adaptive | 209 | 23 | 172 | 188 | 24 | 900 | 9.93 |
+
+The adaptive minus two-command final success difference after shifts was −0.81 percentage points (paired 95% interval −11.38 to +9.76). Compared with executing all eight commands it was +11.38 points (+4.07 to +20.33). These are diagnostic results above the validation budget. Policy seeds 42, 43 and 44 achieved 14, 5 and 4 adaptive final holds respectively, each from 41 valid shifts.
+
+**Detection.** The adaptive controller detected 78/123 shifts and missed 45. Mean delay was 22.05 ms and median delay was zero among detections. In 300 command-loss episodes, 158 triggered within the window, with a mean delay of 79.24 ms and a median of 80 ms. The controller interrupted 273 of 2,247 clean plans across 63 of 300 episodes. Masking alone coincided with an interruption in 207 of 300 episodes.
+
+| Trigger set | Shifts detected /123 | Shift final holds /123 | Loss detected /300 | Clean alarms / plans | Alarms during mask /300 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| All | 78 | 23 | 158 | 273 / 2,247 | 207 |
+| Without residual | 34 | 9 | 155 | 273 / 2,247 | 147 |
+| Without spread | 78 | 23 | 158 | 273 / 2,247 | 204 |
+| Without stall | 63 | 24 | 40 | 9 / 2,102 | 150 |
+| Residual only | 63 | 24 | 40 | 9 / 2,102 | 147 |
+
+Removing the residual trigger reduced shifted final success by 11.38 percentage points (paired 95% interval +4.07 to +19.53 for the full rule minus this ablation). Removing disagreement did not change shifted final success. The stall trigger increased timely alarms during command loss but contributed to 263 of 273 clean interruptions. A prompt alarm alone did not guarantee recovery.
+
+**CPU-only timing run.** This measurement preceded the paired device comparison. The first 12 valid starts per condition and all three policy seeds supplied 36 episode replays per controller and condition. Each replay uses a single PyTorch CPU thread. No timed inference call exceeded 40 ms. The live validation measurements and serial replay measurements have different workloads. The smaller replay times do not change validation eligibility.
+
+| Controller | Shift inference ms / episode | Shift p95 ms / tick | Mean policy calls per shifted test episode |
+| --- | ---: | ---: | ---: |
+| Single-step BC | 19.35 | 0.405 | 50 |
+| Every 8 | 4.82 | 0.392 | 7 |
+| Every 4 | 9.07 | 0.393 | 13 |
+| Every 2 | 17.80 | 0.394 | 25 |
+| Continuous | 19.39 | 0.409 | 50 |
+| Adaptive | 26.04 | 1.483 | 7.96 |
+
+[Benchmark](adaptive-cpu/benchmark.png) · [Run configuration](adaptive-cpu/manifest.json) · [Calibration and validation](adaptive-cpu/decision.json) · [Matched outcomes](adaptive-cpu/results.json) · [CPU timing](adaptive-cpu/latency.json)
+
+In the [successful replay](adaptive-cpu/shift-success.gif) the adaptive controller replaced six commands at observation 18 and finished 21.88 mm from the goal. The fixed eight-command policy finished 38.65 mm away. In the [failed replay](adaptive-cpu/shift-failure.gif) the adaptive controller reacted one tick after the shift but finished 115.12 mm from the goal. Fixed execution finished 14.03 mm away. Both replays use policy seed 42. The [example metadata](adaptive-cpu/examples.json) identifies the resets and intervention times.
+
+### Paired deployment latency
+
+The CPU and CUDA passes replayed the same recorded inputs with the same frozen checkpoints and threshold. Each controller ran on 12 resets × 3 policy seeds × 50 ticks per condition. The CPU pass ran first with one PyTorch thread. The CUDA pass used an NVIDIA RTX 3060 Laptop GPU with synchronization at each timing boundary. Both used PyTorch 2.11.0+cu128 and batch size one.
+
+![Mean episode inference time on CPU and CUDA across all controllers and conditions](adaptive-cpu/paired-latency.png)
+
+The table reports adaptive inference in milliseconds. The ratio divides the CUDA episode mean by the CPU episode mean. Each tick percentile pools 1,800 measurements.
+
+| Condition | CPU per episode | CUDA per episode | CUDA / CPU | CPU p95 per tick | CUDA p95 per tick |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Clean | 25.870 | 91.783 | 3.55× | 1.520 | 9.384 |
+| Lateral shift | 27.700 | 100.042 | 3.61× | 1.588 | 9.602 |
+| Command loss | 26.872 | 101.572 | 3.78× | 1.528 | 9.526 |
+| Occlusion | 26.638 | 101.227 | 3.80× | 1.529 | 9.602 |
+
+The CPU had lower mean inference time for all 40 controller and condition pairs. Mean policy call counts matched between devices in each pair. On shifted trials, continuous replanning averaged 20.469 ms per episode on CPU and 45.650 ms on CUDA. Adaptive inference took 1.35 times as long on CPU and 2.19 times as long on CUDA.
+
+The largest inference times across 72,000 ticks per device were 3.034 ms on CPU and 13.503 ms on CUDA. No timed call exceeded 40 ms. Rendering and physics are excluded. The paired run measures latency on recorded inputs and cannot establish closed-loop recovery rates or compliance with the validation episode budget.
+
+The [paired measurements](adaptive-cpu/paired-latency.json) include all ten controllers, conditions, runtime settings and reset IDs. The comparison command writes the figure alongside the JSON. The published figure can also be regenerated directly from the saved summary.
+
+```bash
+PYTHONPATH=src MUJOCO_GL=egl MPLBACKEND=Agg .venv/bin/python -m wam.adaptive_report --run docs/adaptive-cpu --paired-only
+```

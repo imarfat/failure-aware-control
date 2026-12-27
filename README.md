@@ -21,7 +21,7 @@ The system consists of three learned components:
 
 The Fetch robotic arm operates at 25 Hz using 64 × 64 RGB observations, gripper coordinates and a specified goal. Each action sequence spans a prediction horizon of 320 ms.
 
-The proposed adaptive controller compares predicted and observed states to determine when an active action sequence should be replaced.
+The adaptive controller compares each camera estimate with the forecast for that step. A large prediction error, high ensemble disagreement or a stalled push can interrupt the sequence. A replacement starts from the latest observation.
 
 ## Experimental results
 
@@ -32,6 +32,18 @@ The proposed adaptive controller compares predicted and observed states to deter
 | GPU-trained dynamics prediction error | 3.85 mm |
 | Prediction error reduction over stationary baseline | 67.9% |
 | CPU ensemble inference latency | 1.00 ms |
+
+### Adaptive replanning
+
+The CPU benchmark used frozen policies from three training seeds. After a 40 mm shift, adaptive replanning achieved a final hold in **23 of 123 matched trials**. Replanning every two commands achieved 24 and executing all eight achieved 9. The adaptive controller detected 78 shifts within four observations.
+
+No adaptive threshold met the validation budget of 35.57 ms per episode. The comparison uses a diagnostic threshold chosen before testing. On matched batch-one replays, the CPU was faster than the RTX 3060 Laptop GPU in all 40 comparisons. After a shift, adaptive inference averaged **27.70 ms per episode on CPU and 100.04 ms on CUDA**. Neither device exceeded the 40 ms inference deadline on any individual tick.
+
+| Adaptive recovery | Unsuccessful interruption |
+| --- | --- |
+| ![Adaptive recovery compared with fixed eight-command execution](docs/adaptive-cpu/shift-success.gif) | ![Early interruption that fails to recover the block](docs/adaptive-cpu/shift-failure.gif) |
+
+[Matched benchmark](docs/adaptive-cpu/benchmark.png) · [Detection and ablations](docs/experiments.md#adaptive-control-results) · [Full metrics](docs/adaptive-cpu/results.json) · [CPU and GPU latency](docs/adaptive-cpu/paired-latency.png)
 
 ### Forward dynamics
 
@@ -54,7 +66,7 @@ These endpoint measurements use the CPU reference ensemble.
 
 Visual occlusion substantially degrades localization accuracy. Ensemble disagreement provides information about forecast difficulty but cannot independently detect unexpected disturbances or shared perception errors.
 
-The architecture is evaluated on simulated planar manipulation. Adaptive replanning and its effect on disturbance recovery remain to be experimentally validated.
+The experiments cover simulated planar pushing. The stall rule contributed to 263 of 273 clean interruptions. Removing it reduced the clean interruption rate from 12.15% to 0.43% of plans. The observed recovery rates depend on the exclusion of physically invalid shifts.
 
 ## Reproduction
 
@@ -79,6 +91,13 @@ The CPU forward dynamics reference can be reproduced with:
 
 ```bash
 bash scripts/dynamics.sh all cpu-reference
+```
+
+The full adaptive benchmark uses the GPU-trained checkpoints on the CPU. The second command replays the same observations on CPU and CUDA for a deployment timing comparison.
+
+```bash
+bash scripts/adaptive.sh all cpu full
+bash scripts/adaptive.sh compare cpu full
 ```
 
 Detailed configurations, training procedures and evaluation protocols are available in the [experiment guide](docs/experiments.md).
