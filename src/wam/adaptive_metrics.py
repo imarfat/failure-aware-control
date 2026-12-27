@@ -39,7 +39,7 @@ def episode(d, sim, name):
     row["recovery_ms"] = recovery(d["distance"], k, sim["task"]) if kind in ("shift", "loss") else None
     row["timing"] = d["timing"]
     row["inference_ms"] = float(row["timing"][:, 0].sum())
-    if name in VARIANTS:
+    if name in VARIANTS or "alarm" in d:
         alarms = d["alarm"]
         assert row["discarded"] == int(d["dropped"].sum())
         row.update(alarms=int(np.count_nonzero(alarms)),

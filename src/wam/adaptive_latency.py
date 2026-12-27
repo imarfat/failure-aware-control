@@ -7,8 +7,8 @@ import numpy as np
 import torch
 
 from .adaptive_metrics import NAMES, cost
-from .adaptive_setup import load_models, methods, read, starts, write
-from .adaptive_trials import filename
+from .adaptive_setup import read, starts, write
+from .adaptive_trials import filename, reference_controls
 from .policy import fingerprint
 from .policy_rollout import CONDITIONS
 from .train_policy import runtime
@@ -30,17 +30,17 @@ def replay(ctl, data):
     return timings, ctl.calls
 
 
-def bench(root, cfg, decision, cases, device):
+def bench(root, cfg, decision, cases, device, names=NAMES, builder=reference_controls):
     info = runtime(device == "cpu")
-    controls = methods(*load_models(cfg, device), decision)
+    controls = builder(cfg, decision, device)
     results, raw = {}, {}
     for kind, seeds in cases.items():
-        times = {n: [] for n in NAMES}
-        calls = {n: [] for n in NAMES}
+        times = {n: [] for n in names}
+        calls = {n: [] for n in names}
         for fit, group in controls.items():
             for seed in seeds:
-                offset = (seed + fit) % len(NAMES)
-                for name in NAMES[offset:] + NAMES[:offset]:
+                offset = (seed + fit) % len(names)
+                for name in names[offset:] + names[:offset]:
                     with np.load(root / "test" / filename(fit, seed, kind, name)) as d:
                         data = {k: d[k] for k in ("rgb", "grip", "goal")}
                     if seed == seeds[0]:
@@ -49,7 +49,7 @@ def bench(root, cfg, decision, cases, device):
                     times[name].append(ticks)
                     calls[name].append(count)
         results[kind] = {}
-        for name in NAMES:
+        for name in names:
             ticks = np.asarray(times[name])
             raw[kind + "_" + name] = ticks
             stats = cost(ticks, decision["budget_ms"])

@@ -121,13 +121,13 @@ def paired_chart(root):
     plt.close(fig)
 
 
-def examples(root):
+def examples(root, pair=("Chunk-8", "Adaptive")):
     with (root / "episodes.csv").open() as stream:
         rows = [r for r in csv.DictReader(stream) if r["kind"] == "shift" and r["matched"] == "True"]
-    baseline = {(r["fit"], r["seed"]): r for r in rows if r["method"] == "Chunk-8"}
+    baseline = {(r["fit"], r["seed"]): r for r in rows if r["method"] == pair[0]}
     chosen = {}
     for success in (True, False):
-        pool = [r for r in rows if r["method"] == "Adaptive" and r["success"] == str(success)]
+        pool = [r for r in rows if r["method"] == pair[1] and r["success"] == str(success)]
         if not pool:
             continue
 
@@ -165,9 +165,10 @@ def views(record, task):
     return frames
 
 
-def movie(root, task, meta, outcome):
+def movie(root, task, meta, outcome, pair=("Chunk-8", "Adaptive"),
+          labels=("Fixed interval  /  8 commands", "Adaptive replanning"), show_checks=False):
     records, images = [], []
-    for name in ("Chunk-8", "Adaptive"):
+    for name in pair:
         path = root / "test" / filename(meta["fit"], meta["seed"], "shift", name)
         with np.load(path) as d:
             records.append(dict(d))
@@ -188,7 +189,12 @@ def movie(root, task, meta, outcome):
         label(603, 17, f"Reset {meta['seed']}     Step {t:02d} / 50     0.5x", 16, pale)
         for i, x in enumerate([16, 448]):
             data = records[i]
-            label(x, 54, ("Fixed interval  /  8 commands", "Adaptive replanning")[i], 18, pale if not i else mint)
+            label(x, 54, labels[i], 18, pale if not i else mint)
+            if show_checks and i and t < task["horizon"]:
+                renewal = data["age"][t] in (0, 8)
+                checked = np.isfinite(data["error_mm"][t])
+                status = "New plan" if renewal else ("Check" if checked else "Queued")
+                label(x+320, 56, status, 16, mint if checked else pale)
             img.paste(images[i][t], (x, 84))
             label(x, 392, f"Goal distance    {data['distance'][t]*1000:.1f} mm", 16)
             if t == task["horizon"]:
