@@ -400,7 +400,7 @@ despite the low disagreement.
 
 \section{Decision Rule and Calibration}
 
-At each control tick the adaptive controller encodes the current image.
+At each control tick the reference controller encodes the current image.
 The active forecast remains fixed until the plan expires or an alarm
 causes replacement. A single encoder evaluation supplies the position
 for the residual and, on renewal, the policy and forward models.
@@ -457,6 +457,42 @@ comparison uses the smallest finite multiplier satisfying the clean
 interruption limit alone, or \(1.5\) if none does. Diagnostic results
 cannot establish feasibility. Age-wise quantiles alone
 cannot guarantee a low episode alarm rate under repeated testing.
+
+\section{Residual Monitoring at Selected Plan Ages}\label{sec:sparse}
+
+A policy trained on consecutive images requires the estimates at
+\(t-1\) and \(t\) when it generates a plan. Between renewals the action
+queue can advance without evaluating the encoder. Let \(\mathcal J\)
+be the plan ages at which an observation can interrupt the queue.
+The residual rule with \(M\) forward models is
+\[
+ e^{(M)}_j=\left\|\tilde b_{s+j}-\frac{1}{M}
+             \sum_{i=1}^{M}\hat b^i_j\right\|_2,\qquad
+ A_j=\mathbf{1}\{j\in\mathcal J\}\,
+     \mathbf{1}\{e^{(M)}_j>\lambda E^{(M)}_j\}.
+\]
+The implementation skips the residual calculation outside the
+monitoring schedule for sparse execution. The dense schedule uses
+\(\mathcal J=\{2,\ldots,7\}\) and encodes every frame. The sparse
+schedule uses \(\mathcal J=\{2,4,6\}\). For \(M=1\) the prediction is
+the trajectory of a fixed ensemble member. Neither variant requires
+the sample standard deviation or a history of distances to the goal.
+
+At renewal, a cached image and gripper position supply \(q_{t-1}\)
+if that frame has yet to be encoded. Subtracting the last monitored
+state instead would change the time interval represented by the second
+half of \(z_t\). The extra encoder call increases the cost of the
+renewal tick and counts towards the episode total.
+
+\begin{example}{Encoding a Sparse Sequence}
+With no interruptions, plan starts occur at ticks
+\(0,8,\ldots,48\). Six complete plans give \(6\cdot3=18\) checks.
+Seven starts require seven current images and six preceding images.
+The total is \(18+7+6=31\) encoder evaluations in 50 ticks.
+A displacement at age three first becomes observable to the detector
+at age four. An alarm at that point discards four commands and
+requires encoding the cached image from age three.
+\end{example}
 
 \chapter{Simulation and Training}
 \section{Manipulation Tasks}
@@ -682,7 +718,7 @@ Adaptive & Expiry or interruption & 7--25 & One per plan\\
 \end{tabular}
 \end{center}
 
-One forecast includes all three models. A fixed-interval controller
+A reference forecast includes all three models. A fixed-interval controller
 needs the current and preceding images at each renewal to estimate
 displacement. Caching shared frames avoids duplicate encoding. Each
 method receives the same image stream and incurs the cost of the
@@ -1261,6 +1297,120 @@ below the \(40\ms\) tick deadline. These measurements exclude
 rendering and physics. They characterize serial deployment latency
 for this workload and do not determine batched training throughput
 or closed-loop success.
+
+\section{Cost of Sparse Residual Monitoring}\label{sec:efficiency}
+
+The reference rule and its residual-only ablation retain their
+original scales and multiplier. Both compute the ensemble forecast
+and its spread, isolating the change in the interruption decision.
+Four additional controllers implement Section~\ref{sec:sparse}.
+The dense ensemble supplies the common comparison for changing
+either the forecaster or the check schedule. The combined controller
+uses model 101 at ages two, four and six. All four use the same
+encoder and policy checkpoints as the reference experiment.
+
+\subsection{Calibration and Serial Validation}
+
+A pilot with policy 42 used eight calibration and six validation
+starts. The combined rule achieved two final holds after displacement
+and required \(22.41\ms\) per shifted episode. Continuous replanning
+achieved three holds and required \(27.69\ms\). These starts do not
+enter the three-policy experiment.
+
+For each forecaster and policy, resets 11000--11039 supply
+\(E^{(M)}_j\) under uninterrupted execution. The same scales apply
+at shared ages of both schedules. On clean starts 12000--12011,
+let \(f_M(\lambda)\) denote the fraction of dense plans interrupted
+across the three policies. Select the smallest multiplier in
+\(\{1,1.5,2,3\}\) for which
+\(\max\{f_1(\lambda),f_3(\lambda)\}<0.02\).
+At \(\lambda=2\), the one-model and three-model fractions were
+\(1.96\%\) and \(2.73\%\). At \(\lambda=3\), both were
+\(4/255=1.57\%\). The selected multiplier remains fixed during
+the cost comparison and matched tests.
+
+The independent variants were evaluated before combining the changes.
+A second measurement of continuous replanning accompanied the combined
+controller. Its clean mean sets the common allowance \(B=31.39\ms\).
+The table gives serial mean inference times per 50 commands and
+the largest 95th percentile of tick time across conditions, in
+milliseconds.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Controller & Clean & Shift & Loss & Mask & Max.\ \(Q_{0.95}\)\\
+\midrule
+Reference adaptive & 37.02 & 36.00 & 36.84 & 35.89 & 2.00\\
+Reference residual only & 35.87 & 34.86 & 35.06 & 35.23 & 1.92\\
+Dense ensemble & 34.76 & 34.06 & 34.64 & 34.14 & 1.82\\
+Dense single model & 29.55 & 29.38 & 29.67 & 28.52 & 1.11\\
+Sparse ensemble & 26.55 & 26.07 & 26.41 & 25.63 & 2.27\\
+Continuous & 31.39 & 30.21 & 32.12 & 32.65 & 0.96\\
+Sparse single model & 21.54 & 21.60 & 22.90 & 22.61 & 1.62\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The sparse ensemble reduces total inference time but increases
+the upper tail of tick time. A renewal can require two encoder calls
+and three rollouts on one tick. The single model reduces this peak.
+The continuous controller's earlier clean mean was \(29.61\ms\).
+The dense single model exceeded that value by \(0.06\ms\) under
+command loss. The sparse single model satisfied either allowance in
+all four conditions.
+
+\subsection{Matched Outcomes on Unseen Starts}
+
+The eleven controllers completed \(100\cdot3\cdot4\cdot11=13\,200\)
+episodes on resets 13000--13099. At least one lateral placement was
+invalid on 57 starts. The shift comparison therefore covers 43 shared
+starts and three policies. The table counts final holds. The last
+column gives mean CPU inference time per shifted episode in serial
+replays of the first 12 retained starts for each policy.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Controller & Clean & Shift & Loss & Mask & Time (ms)\\
+Trials per controller & 300 & 129 & 300 & 300 & 36\\
+\midrule
+Single-step cloning & 77 & 13 & 77 & 75 & 21.32\\
+Every eight & 214 & 5 & 175 & 188 & 5.34\\
+Every four & 241 & 17 & 221 & 177 & 10.04\\
+Every two & 236 & 17 & 211 & 181 & 19.70\\
+Continuous & 158 & 26 & 150 & 141 & 21.30\\
+Reference adaptive & 215 & 16 & 169 & 175 & 29.25\\
+Reference residual only & 215 & 13 & 172 & 167 & 28.29\\
+Dense ensemble & 214 & 13 & 172 & 163 & 27.62\\
+Dense single model & 214 & 13 & 172 & 167 & 21.85\\
+Sparse ensemble & 214 & 7 & 171 & 163 & 21.08\\
+Sparse single model & 214 & 8 & 172 & 167 & 15.37\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+With the reference scales, residual-only interruption reduced
+clean alarms from \(251/2235\) to \(22/2112\), while timely detections
+of command loss fell from 176 to 51 out of 300. Under dense monitoring,
+changing the forecaster to model 101 preserved the total of 13 shifted
+final holds. The paired difference was \(0.00\) percentage points
+with a reset-level 95\% interval of \([-2.33,2.33]\). Keeping the
+ensemble and checking only ages two, four and six reduced shift
+detections from 78 to 68 and final holds from 13 to 7. The difference
+was \(-4.65\) points with interval \([-9.30,-1.55]\).
+
+The sparse single model encoded a mean of 31.22 frames per shifted
+episode and interrupted 15 of 2106 clean plans. It detected 69 of 129
+shifts within four observations, with mean delay \(37.1\ms\) among
+detections. Its shifted replay cost was \(27.8\%\) lower than that of
+continuous replanning. Its final success difference was \(-13.95\)
+points with interval \([-20.93,-6.20]\). Thus meeting the validation
+cost constraint did not yield a recovery advantage. Replay timing
+excludes rendering and physics and cannot replace the serial
+closed-loop measurements used to determine eligibility.
 
 \section{Computational Requirements}
 

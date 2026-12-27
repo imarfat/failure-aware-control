@@ -2,9 +2,9 @@
 
 The experiments measure expert execution, visual localization, closed-loop policy performance, offline action-conditioned prediction and adaptive replanning. The policy and forward-model benchmarks use different reset seeds and intervention schedules. Their sample counts refer to separate comparisons.
 
-**Reproduction** · [Environment](#runtime-environment) · [Demonstrations](#demonstration-generation) · [Encoder](#visual-encoder-training) · [Policies](#policy-training-and-evaluation) · [Forward dynamics](#forward-dynamics) · [Adaptive control](#adaptive-control)
+**Reproduction** · [Environment](#runtime-environment) · [Demonstrations](#demonstration-generation) · [Encoder](#visual-encoder-training) · [Policies](#policy-training-and-evaluation) · [Forward dynamics](#forward-dynamics) · [Adaptive control](#adaptive-control) · [Sparse monitoring](#sparse-residual-monitoring)
 
-**Results** · [Scripted expert](#scripted-expert-results) · [Encoder](#encoder-results) · [GPU policies](#gpu-policy-benchmark) · [CPU policies](#cpu-policy-reference) · [Forecasts](#physical-prediction-errors) · [Replanning](#adaptive-control-results) · [CPU and CUDA](#paired-deployment-latency)
+**Results** · [Scripted expert](#scripted-expert-results) · [Encoder](#encoder-results) · [GPU policies](#gpu-policy-benchmark) · [CPU policies](#cpu-policy-reference) · [Forecasts](#physical-prediction-errors) · [Replanning](#adaptive-control-results) · [CPU and CUDA](#paired-deployment-latency) · [Efficiency comparison](#efficiency-comparison)
 
 ## GPU policy benchmark
 
@@ -428,3 +428,127 @@ The [paired measurements](adaptive-cpu/paired-latency.json) include all ten cont
 ```bash
 PYTHONPATH=src MUJOCO_GL=egl MPLBACKEND=Agg .venv/bin/python -m wam.adaptive_report --run docs/adaptive-cpu --paired-only
 ```
+
+## Sparse residual monitoring
+
+The CPU comparison reuses the saved encoder, policies and dynamics weights. The original adaptive controller and its error-only ablation use the published [reference thresholds](adaptive-cpu/decision.json). The latter disables stall and disagreement alarms but retains the ensemble calculations. This pair isolates the effect of using only the residual to interrupt a plan.
+
+The four additional controllers compute the block residual without estimating disagreement or testing for stalls. Each issues eight-step plans. The single model is the first ensemble member (training seed 101), fixed before calibration. Its forecasts replace the ensemble mean. No networks are trained during this experiment.
+
+| Controller | Forecaster | Ages eligible for interruption | Comparison |
+| --- | --- | --- | --- |
+| Dense | Mean of three | 2–7 | Recalibrated residual reference |
+| Single | One model | 2–7 | Change forecaster at the same cadence |
+| Sparse | Mean of three | 2, 4, 6 | Change cadence with the same forecasts |
+| Combined | One model | 2, 4, 6 | Apply both changes |
+
+Ages count commands already sent from the current plan. The sparse controller buffers an unchecked frame and its gripper coordinates. On renewal it encodes that frame if it immediately precedes the new plan. The policy and dynamics therefore receive a one-tick displacement even after an interruption. This reduces encoder calls while maintaining the same image stream. Rendering and physics remain outside the inference timer.
+
+### Reproduction
+
+The commands use the frozen GPU-trained checkpoints in `runs/encoder-42`, `runs/policy-gpu` and `runs/dynamics-gpu`. They run on CPU with one PyTorch thread per process.
+
+```bash
+bash scripts/efficient.sh pilot
+bash scripts/efficient.sh validate
+bash scripts/efficient.sh trials
+bash scripts/efficient.sh report
+```
+
+The first command has no test partition. Validation creates a new run directory. To repeat an experiment, set a distinct `WAM_SUFFIX` for all commands. Test recording uses eight workers by default. To resume, repeat `trials` with the same `WAM_WORKERS` value. The recorder checks checkpoint hashes, locks the manifest and decision, and skips completed traces. The report reads all trials and times serial CPU replays.
+
+| Partition | Policy seeds | Calibration resets | Validation resets | Test resets |
+| --- | --- | --- | --- | --- |
+| Pilot | 42 | 10000–10007 | 10100–10105 | None |
+| Main experiment | 42–44 | 11000–11039 | 12000–12011 | 13000–13099 |
+
+Warm-up uses reset 9999. Each policy and forecaster has its own age-specific residual scale, the 95th percentile on uninterrupted clean calibration plans with a 1 mm floor. The sparse variants reuse the corresponding dense scales. For each multiplier in {1, 1.5, 2, 3}, clean validation measures early replacements per plan. The smallest multiplier giving less than 2% for **both** dense forecasters applies to all four controllers. If none qualifies, the largest is diagnostic. Timing from parallel threshold screening is excluded.
+
+Serial validation first measures the independent changes and then compares the combined variant with continuous replanning. The latter block sets the common episode allowance from clean continuous inference. The cost check applies separately to every condition, with a 40 ms p95 tick limit. The multiplier is fixed before this check. A failed cost check remains visible in the results.
+
+Test cases match reset, goal, event time and shift vector across all methods and policy seeds. A shift that creates penetration anywhere in a matched set excludes that reset from the shift comparison only. The existing final hold, recovery, detection and discard definitions apply. Paired intervals resample complete resets after averaging differences across the three policies. The first 12 retained resets per condition supply serial timing replays. Parallel rollout timing has no role in the deployment comparison.
+
+The local output directories are `runs/efficient-pilot` and `runs/efficient-full`. They contain the configuration and hashes, calibrated scales, clean screening trials, independent and combined validation trials and summaries. The full run also contains the test lock, compressed per-trial traces, `episodes.csv`, matched results and timing samples. A missing measurement on a skipped tick is stored as NaN.
+
+### Pilot observations
+
+On six validation starts, the clean alarm criterion selected 1.5. After displacement, the dense ensemble finished in goal three times, the single model twice and the sparse ensemble zero times. The combined controller finished in goal twice. Continuous replanning achieved three final holds. Combined inference averaged 22.41 ms per shifted episode against 27.69 ms for continuous replanning and passed the 29.41 ms clean allowance in all conditions. This small sample served to check control behavior and timing. The main experiment estimates its thresholds independently.
+
+[Detailed pilot results](efficient-cpu/pilot.json)
+
+### Serial validation
+
+The main experiment selected 3.0. At 2.0 the dense ensemble interrupted 7 of 256 clean plans and the single model interrupted 5 of 255. At 3.0 each interrupted 4 of 255. The sparse controllers interrupted 3 of 254. Four invalid shifted placements left 24 matched validation trials per method. Each other condition retained 36.
+
+Mean inference time per 50-command episode is in milliseconds. The last column gives the highest p95 tick time across conditions.
+
+| Controller | Clean | Shift | Loss | Mask | Max p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Adaptive | 37.02 | 36.00 | 36.84 | 35.89 | 2.00 |
+| Error-only | 35.87 | 34.86 | 35.06 | 35.23 | 1.92 |
+| Dense | 34.76 | 34.06 | 34.64 | 34.14 | 1.82 |
+| Single | 29.55 | 29.38 | 29.67 | 28.52 | 1.11 |
+| Sparse | 26.55 | 26.07 | 26.41 | 25.63 | 2.27 |
+| Continuous | 31.39 | 30.21 | 32.12 | 32.65 | 0.96 |
+| Combined | 21.54 | 21.60 | 22.90 | 22.61 | 1.62 |
+
+Single, sparse and combined met the 31.39 ms common allowance in every condition. Timing varied between blocks. Continuous replanning itself exceeded its clean mean during loss and occlusion. Its earlier clean mean was 29.61 ms, under which the single model narrowly missed the allowance during loss (29.67 ms). The combined controller met either allowance. Its shift success was 3/24 against continuous replanning's 4/24. Eligibility measures cost only.
+
+[Configuration and checkpoint hashes](efficient-cpu/manifest.json) · [Independent comparisons](efficient-cpu/independent-summary.json) · [Frozen thresholds and validation](efficient-cpu/decision.json) · [Test lock](efficient-cpu/test.json)
+
+## Efficiency comparison
+
+The 13,200 test episodes cover 100 fresh resets, three policy seeds, four conditions and eleven controllers. A shift caused penetration for at least one controller or policy on 57 resets. This left 43 shared starts and 129 shifted trials per controller. The results describe those valid starts. The other conditions retained all 300 trials per controller.
+
+![Matched success and CPU cost by controller](efficient-cpu/benchmark.png)
+
+The first four columns count final holds. The remaining columns describe shifted episodes. Recovery counts any qualifying hold, with median time among recoveries only. Discards are commands per episode. The final two columns use 36 serial CPU replays per controller. Physics and rendering are excluded.
+
+| Controller | Clean /300 | Shift /129 | Loss /300 | Mask /300 | Recovered /129 | Median ms | Discards | ms/episode | p95 ms/tick |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| BC | 77 | 13 | 77 | 75 | 16 | 680 | 0.00 | 21.32 | 0.51 |
+| Every 8 | 214 | 5 | 175 | 188 | 5 | 920 | 0.00 | 5.34 | 0.45 |
+| Every 4 | 241 | 17 | 221 | 177 | 17 | 920 | 48.00 | 10.04 | 0.46 |
+| Every 2 | 236 | 17 | 211 | 181 | 19 | 720 | 144.00 | 19.70 | 0.49 |
+| Continuous | 158 | 26 | 150 | 141 | 27 | 720 | 343.00 | 21.30 | 0.52 |
+| Adaptive | 215 | 16 | 169 | 175 | 17 | 800 | 11.94 | 29.25 | 1.70 |
+| Error-only | 215 | 13 | 172 | 167 | 13 | 840 | 6.56 | 28.29 | 1.70 |
+| Dense | 214 | 13 | 172 | 163 | 13 | 840 | 5.71 | 27.62 | 1.61 |
+| Single | 214 | 13 | 172 | 167 | 13 | 880 | 5.15 | 21.85 | 0.85 |
+| Sparse | 214 | 7 | 171 | 163 | 7 | 880 | 5.53 | 21.08 | 1.90 |
+| Combined | 214 | 8 | 172 | 167 | 8 | 860 | 4.70 | 15.37 | 1.17 |
+
+### Detection and ablations
+
+Delay is the mean over detections within four observations. Mask alarms count episodes with an interruption during the three obscured frames. Encoder counts include cached images processed at renewal.
+
+| Controller | Clean alarms / plans | Shifts detected /129 | Shift delay (ms) | Loss detected /300 | Mask alarms /300 | Encodes per shift episode |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Adaptive | 251/2235 | 86 | 23.7 | 176 | 221 | 50.00 |
+| Error-only | 22/2112 | 81 | 25.2 | 51 | 168 | 50.00 |
+| Dense | 17/2108 | 78 | 21.0 | 43 | 158 | 50.00 |
+| Single | 16/2107 | 74 | 24.9 | 31 | 154 | 50.00 |
+| Sparse | 17/2108 | 68 | 34.7 | 39 | 143 | 31.33 |
+| Combined | 15/2106 | 69 | 37.1 | 27 | 135 | 31.22 |
+
+**Residual-only interruption.** With the original scales, removing stall and spread alarms reduced the clean interruption fraction from 11.23% to 1.04%. Command-loss detections fell from 176 to 51. The shifted final hold difference was −2.33 percentage points (paired 95% interval −5.43 to 0.00).
+
+**Single-model forecasting.** With dense monitoring, using model 101 reduced mean shifted replay inference from 27.62 to 21.85 ms. Both controllers achieved 13 final holds. The paired difference was 0.00 points (−2.33 to +2.33). Equal totals do not establish equivalence.
+
+**Sparse monitoring.** With the three-model mean, checking only even ages lowered shifted replay cost to 21.08 ms. Shift detections fell from 78 to 68 and final holds from 13 to 7, a difference of −4.65 points (−9.30 to −1.55).
+
+**Combined controller.** Shifted CPU inference fell 27.8% relative to continuous replanning and 47.4% relative to the original adaptive rule. The combined controller achieved 8/129 final holds against 26/129 for continuous replanning, a difference of −13.95 points (−20.93 to −6.20). Its difference from the original adaptive rule was −6.20 points (−10.85 to −2.31). Policy seeds 42, 43 and 44 achieved 6, 1 and 1 shifted holds. The intervals resample resets and condition on those three trained policies.
+
+The combined controller met the clean alarm objective (0.71% of plans), the validation allowance and the 2 ms p95 inference objective. Shifted serial replay averaged 15.37 ms, below 18 ms, while live shifted validation averaged 21.60 ms. No serial replay tick exceeded 40 ms. Clean success (71.3%) and shifted success (6.2%) fell short of the 80% and 20% objectives. Four-command replanning had lower measured shifted inference cost and more observed final holds in both conditions. The paired interval for the combined minus four-command shift difference spans zero (−15.50 to +0.78 points).
+
+### Matched replays
+
+The left panel uses continuous replanning. The right panel shows the combined controller. Both use policy seed 42. Selection prioritizes no pre-event interruption, a timely detection, opposite outcomes, then the lowest policy seed and reset. The examples illustrate behavior and do not estimate success rates.
+
+| Shift detected on the same tick | Shift detected one tick later |
+| --- | --- |
+| ![Successful sparse recovery](efficient-cpu/shift-success.gif) | ![Failed sparse recovery](efficient-cpu/shift-failure.gif) |
+
+On reset 13068 the combined controller discarded six commands at tick 18 and finished 26.57 mm from the goal. On reset 13004 it first interrupted at tick 18 after a shift at tick 17 and finished 141.40 mm away. Different action schedules can change the state before the disturbance. The examples cannot isolate a causal effect of one tick of delay.
+
+[Matched outcomes and paired intervals](efficient-cpu/results.json) · [CPU timing](efficient-cpu/latency.json) · [Replay metadata](efficient-cpu/examples.json)

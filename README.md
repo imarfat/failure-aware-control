@@ -21,21 +21,33 @@ The system consists of three learned components:
 
 The Fetch robotic arm operates at 25 Hz using 64 × 64 RGB observations, gripper coordinates and a specified goal. Each action sequence spans a prediction horizon of 320 ms.
 
-The adaptive controller compares each camera estimate with the forecast for that step. A large prediction error, high ensemble disagreement or a stalled push can interrupt the sequence. A replacement starts from the latest observation.
+The reference adaptive controller compares each camera estimate with the forecast for that step. A large prediction error, high ensemble disagreement or a stalled push can interrupt the sequence. A replacement starts from the latest observation.
+
+The single-model variant uses one of the three trained forward models. It evaluates 172,255 distinct network parameters and skips selected encoder calls between plan renewals.
 
 ## Experimental results
 
 | Metric | Result |
 |---|---:|
 | Median visual localization error | 1.15 mm |
-| Clean manipulation success (four-step replanning) | 82.7% |
+| Clean success (original GPU policy benchmark, four-step replanning) | 82.7% |
 | GPU-trained dynamics prediction error | 3.85 mm |
 | Prediction error reduction over stationary baseline | 67.9% |
 | CPU ensemble inference latency | 1.00 ms |
 
-### Adaptive replanning
+### Sparse residual monitoring
 
-The CPU benchmark used frozen policies from three training seeds. After a 40 mm shift, adaptive replanning achieved a final hold in **23 of 123 matched trials**. Replanning every two commands achieved 24 and executing all eight achieved 9. The adaptive controller detected 78 shifts within four observations.
+The controller forecasts eight steps with one model and checks the predicted block position against camera estimates after commands 2, 4 and 6. On 129 matched shifts, the controller achieved 8 final holds against 26 for continuous replanning. Serial replay measured 27.8% less CPU inference time per shifted episode. Four-command replanning was faster and achieved 17 final holds.
+
+![Clean success, displacement recovery and CPU inference cost](docs/efficient-cpu/benchmark.png)
+
+With dense checks, replacing the ensemble with one model preserved the observed total of 13 shifted final holds. Keeping the ensemble and reducing check frequency lowered that count to 7. These comparisons use a fresh set of starts, separate from the original adaptive benchmark.
+
+[Experiment and paired intervals](docs/experiments.md#efficiency-comparison) · [Successful recovery](docs/efficient-cpu/shift-success.gif) · [Failed recovery](docs/efficient-cpu/shift-failure.gif)
+
+### Reference adaptive controller
+
+The original CPU benchmark used frozen policies from three training seeds. After a 40 mm shift, adaptive replanning achieved a final hold in **23 of 123 matched trials**. Replanning every two commands achieved 24 and executing all eight achieved 9. The adaptive controller detected 78 shifts within four observations.
 
 No adaptive threshold met the validation budget of 35.57 ms per episode. The comparison uses a diagnostic threshold chosen before testing. On matched batch-one replays, the CPU was faster than the RTX 3060 Laptop GPU in all 40 comparisons. After a shift, adaptive inference averaged **27.70 ms per episode on CPU and 100.04 ms on CUDA**. Neither device exceeded the 40 ms inference deadline on any individual tick.
 
@@ -101,3 +113,12 @@ bash scripts/adaptive.sh compare cpu full
 ```
 
 Detailed configurations, training procedures and evaluation protocols are available in the [experiment guide](docs/experiments.md).
+
+The sparse monitoring experiment uses the same checkpoints. The pilot has separate calibration and validation resets. The full comparison uses fresh resets for [validation and testing](docs/experiments.md#sparse-residual-monitoring).
+
+```bash
+bash scripts/efficient.sh pilot
+bash scripts/efficient.sh validate
+bash scripts/efficient.sh trials
+bash scripts/efficient.sh report
+```
