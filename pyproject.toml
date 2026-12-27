@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "failure-aware-wam"
+version = "0.1.0"
+description = "Seeded FetchPush demonstrations, visual imitation and action-conditioned motion prediction in MuJoCo"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "gymnasium==1.4.0",
+  "gymnasium-robotics==1.4.3",
+  "mujoco==3.3.7",
+  "numpy>=1.26.4,<3",
+  "Pillow>=10.2",
+  "torch>=2.9.1,<2.12",
+  "matplotlib>=3.6,<4",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=7.4,<10"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

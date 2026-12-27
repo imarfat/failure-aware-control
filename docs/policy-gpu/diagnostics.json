@@ -1,0 +1,57 @@
+{
+  "BC": {
+    "shift_trials": 123,
+    "no_recovery": 108,
+    "median_recovery_ms": 680.0,
+    "masked_trials": 300,
+    "encoded_mask_trials": 300,
+    "mean_inference_ms": 1.3263513109452953,
+    "p95_inference_ms": 1.6544995008189287,
+    "p95_loop_ms": 6.480184750216721,
+    "loop_misses": 0
+  },
+  "Chunk-8": {
+    "shift_trials": 123,
+    "no_recovery": 110,
+    "median_recovery_ms": 960.0,
+    "masked_trials": 300,
+    "encoded_mask_trials": 165,
+    "mean_inference_ms": 0.33413071669774147,
+    "p95_inference_ms": 1.4313483001387792,
+    "p95_loop_ms": 5.880471149703224,
+    "loop_misses": 0
+  },
+  "Chunk-4": {
+    "shift_trials": 123,
+    "no_recovery": 103,
+    "median_recovery_ms": 740.0,
+    "masked_trials": 300,
+    "encoded_mask_trials": 300,
+    "mean_inference_ms": 0.6012012022671392,
+    "p95_inference_ms": 1.5325200006373052,
+    "p95_loop_ms": 6.105041300543234,
+    "loop_misses": 0
+  },
+  "Chunk-2": {
+    "shift_trials": 123,
+    "no_recovery": 97,
+    "median_recovery_ms": 800.0,
+    "masked_trials": 300,
+    "encoded_mask_trials": 300,
+    "mean_inference_ms": 1.091624987094627,
+    "p95_inference_ms": 1.590301850137621,
+    "p95_loop_ms": 6.294926699138158,
+    "loop_misses": 0
+  },
+  "Chunk-1": {
+    "shift_trials": 123,
+    "no_recovery": 96,
+    "median_recovery_ms": 680.0,
+    "masked_trials": 300,
+    "encoded_mask_trials": 300,
+    "mean_inference_ms": 1.3242955147595568,
+    "p95_inference_ms": 1.6523814492757078,
+    "p95_loop_ms": 6.431799050187692,
+    "loop_misses": 0
+  }
+}

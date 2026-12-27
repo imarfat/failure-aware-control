@@ -1,0 +1,8 @@
+{
+  "epochs": 26,
+  "best_epoch": 21,
+  "best_median_mm": 1.0388394594192505,
+  "training_seconds": 83.96243016599874,
+  "peak_allocated_mib": 78.22607421875,
+  "peak_reserved_mib": 92.0
+}

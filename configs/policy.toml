@@ -1,0 +1,22 @@
+[fit]
+# Both policies share the optimizer settings and first validation reset seed.
+batch_size = 128
+epochs = 30
+patience = 5
+learning_rate = 0.0003
+weight_decay = 0.0001
+validation_start = 4000
+
+# Intervals count commands executed from each eight-command prediction.
+# The single-step policy always queries the network at every control tick.
+[reference]
+seeds = [42]
+validation_count = 6
+test_count = 20
+intervals = [8, 1]
+
+[benchmark]
+seeds = [42, 43, 44]
+validation_count = 12
+test_count = 100
+intervals = [8, 4, 2, 1]

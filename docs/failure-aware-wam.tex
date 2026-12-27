@@ -1,0 +1,1108 @@
+\documentclass[11pt,a4paper,oneside]{report}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage{lmodern}
+\usepackage[margin=28mm,headheight=15pt]{geometry}
+\usepackage{microtype,amsmath,amssymb,amsthm,booktabs,xcolor}
+\usepackage{titlesec,fancyhdr,tcolorbox,tikz}
+\tcbuselibrary{skins,breakable}
+\usetikzlibrary{arrows.meta}
+\usepackage{graphicx}
+\graphicspath{{dynamics-cpu/}{docs/dynamics-cpu/}}
+\usepackage{hyperref}
+\definecolor{Red}{HTML}{8C211F}
+\definecolor{Grey}{HTML}{ECECEC}
+\definecolor{Ink}{HTML}{4A4A4A}
+\definecolor{Blue}{HTML}{335A79}
+\hypersetup{colorlinks=true,linkcolor=Red,urlcolor=Red,citecolor=Red,
+  pdftitle={Failure-Aware World-Action Model for Robotic Manipulation with Adaptive Replanning}}
+\titleformat{\chapter}[hang]{\LARGE\sffamily\bfseries}
+  {\textcolor{Red}{\thechapter.}}{0.6em}{}
+\titleformat{\subsection}[hang]
+  {\normalsize\sffamily\bfseries}
+  {\textcolor{Red}{\thesubsection.}}{0.6em}{}
+\titleformat{\subsubsection}[hang]
+  {\normalsize\sffamily\bfseries}
+  {\textcolor{Red}{\thesubsubsection.}}{0.6em}{}
+\titleformat{\section}{\large\sffamily\bfseries}
+  {\textcolor{Red}{\thesection.}}{0.6em}{}
+\titlespacing*{\chapter}{0pt}{4mm}{6mm}
+\titlespacing*{\section}{0pt}{2.4ex plus 1ex}{0.8ex}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\chaptermark}[1]{\markboth{\thechapter.\enspace #1}{}}
+\fancyhead[L]{\small\sffamily\leftmark}
+\fancyhead[R]{\small\sffamily\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyhead[R]{\small\sffamily\thepage}
+  \renewcommand{\headrulewidth}{0pt}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.55em plus 0.1em}
+\raggedbottom
+\newtheoremstyle{notes}{0.7em}{0.7em}{\normalfont}{}{\sffamily\bfseries}{.}{0.55em}{}
+\theoremstyle{notes}
+\newtheorem{definition}{Definition}[section]
+\newtcolorbox[auto counter,number within=chapter]{example}[1]{
+  enhanced,breakable,colback=Grey,colframe=Grey,colbacktitle=Grey,
+  coltitle=Red,fonttitle=\sffamily\bfseries,boxrule=0pt,arc=2mm,
+  left=9pt,right=9pt,top=5pt,bottom=7pt,toptitle=5pt,
+  before skip=9pt,after skip=9pt,
+  title={Example~\thetcbcounter{}.\enspace #1}}
+% Build with pdflatex twice, or latexmk -pdf failure-aware-wam.tex.
+\newcommand{\mm}{\,\mathrm{mm}}
+\newcommand{\ms}{\,\mathrm{ms}}
+\newcommand{\R}{\mathbb R}
+\newcommand{\paper}[1]{\href{https://arxiv.org/abs/#1}{arXiv:#1}}
+\setcounter{tocdepth}{1}
+\begin{document}
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+\thispagestyle{empty}
+\vspace*{0.25\textheight}
+{\raggedright\sffamily
+{\fontsize{31}{36}\selectfont\bfseries
+ Failure-Aware World-Action Model for Robotic Manipulation with Adaptive Replanning\par}
+\vspace{1em}
+{\color{Red}\rule{48mm}{0.7pt}\par}
+\vspace{0.75em}
+{\Large Visual Tracking, Prediction of Block Motion and Recovery During Pushing\par}
+}
+
+\end{titlepage}
+\pagenumbering{roman}
+\hypersetup{pageanchor=true}
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+
+\chapter{Problem Formulation}
+\section{Execution of a Push}
+
+Consider a robot pushing a block towards a marked position on a table.
+The gripper follows a sequence of eight commands. After the second
+command, the block slips sideways. If the gripper continues along the
+original path, it can reach the end of the push without touching the
+block again. The controller must decide whether to execute the remaining
+six commands or approach the block from a new direction.
+
+\begin{center}
+\begin{tikzpicture}[font=\small,>=Stealth]
+\fill[Grey] (0,0) rectangle (12,3.8);
+\draw[Blue,dashed,thick,->] (1.7,1.2)--(10.5,1.2);
+\fill[Ink] (.7,.9) rectangle (1.8,1.5);
+\node[below] at (1.3,.85) {gripper};
+\draw[Blue,dashed,thick] (4.6,.8) rectangle (5.4,1.6);
+\node[below,Blue] at (5,.78) {predicted centre};
+\draw[Red,->,thick] (5,1.2)--(5,2.38);
+\draw[Red,fill=Red!10,thick] (4.6,2.4) rectangle (5.4,3.2);
+\node[above,Red] at (5,3.2) {observed block};
+\draw[Blue,thick,->] (1.8,1.5)--(3.85,3.13)--(4.55,2.93);
+\draw[Blue,thick,->] (5.4,2.68)--(10,1.34);
+\draw[Ink,thick] (10.5,1.2) circle (.5);
+\node[below] at (10.5,.65) {goal};
+\end{tikzpicture}
+
+{\small The new approach places the gripper behind the displaced block.}
+\end{center}
+
+Let \(x_t\) denote the simulator state, \(a_t\) the command and \(w_t\)
+an external disturbance. The simulator advances according to
+\(x_{t+1}=F(x_t,a_t,w_t)\). From \(x_t\) the controller receives a colour
+image \(I_t\) and the gripper position \(p_t\in\R^3\). The planar goal
+\(g\in\R^2\) is given at reset. The true planar block centre \(b_t\)
+is reserved for demonstration, supervision and scoring.
+
+\begin{definition}[Successful push]
+For an episode of \(T=50\) commands, let \(d_t=\|b_t-g\|_2\). The push
+succeeds if
+\[
+ S=\mathbf{1}\!\left\{\max_{t=T-4,\ldots,T}d_t\leq 30\mm\right\}=1
+\]
+and the block stays on the table. A block leaving the table counts as
+a failure even if its projection passes through the goal.
+\end{definition}
+
+The five final observations exclude a push that carries the block straight
+through the target. At \(25\) commands per second the episode lasts two
+seconds. Positions are expressed in metres unless otherwise stated.
+
+\section{Engineering Objective}
+
+A plan issued at step \(s\) contains \(H=8\) commands,
+\(A_s=(a_{s|s},\ldots,a_{s+7|s})\). Replanning means replacing the
+unexecuted commands with a fresh sequence computed from the current
+observation. No search over candidate trajectories is required.
+
+\begin{definition}[Inference cost]
+Let \(c_t\) be the elapsed time from receipt of the observation to
+availability of the command, including transfers, encoding, prediction
+and the decision to replan. The episode cost is \(C=\sum_{t=0}^{T-1} c_t\).
+\end{definition}
+
+For a controller \(m\) and a common allowance \(B\), the design objective is
+\begin{equation}
+ \max_m\ \Pr_m(S=1\mid\text{lateral displacement})
+ \quad\text{subject to}\quad
+ \mathbb{E}_m[C]\le B,\qquad Q_{0.95}(c_t)\le40\ms .
+ \label{eq:budget}
+\end{equation}
+The symbol \(Q_q\) denotes the empirical quantile of order \(q\). The constraints apply
+separately to each condition. Success on undisturbed pushes measures
+the cost of unnecessary interventions in otherwise successful motions.
+
+\begin{example}{Time Available for a Correction}
+A block moves immediately after command 2 of an eight-command plan.
+Executing the remaining six commands takes \(6\cdot40=240\ms\).
+Replacing the plan on receipt of the second observation saves all six
+commands. Requiring a second observation for confirmation costs one
+command and leaves five to replace. Neither calculation includes
+inference time.
+\end{example}
+
+\section{World Models and Action Prediction}
+
+A policy predicts a command sequence. A world model predicts the
+resulting motion conditional on the commands. With \(h_s\) denoting the
+observed history and \(Z^+\) the future representation, the chain rule gives
+\[
+ p(A_s,Z^+\mid h_s,g)=
+ p(A_s\mid h_s,g)\,p(Z^+\mid h_s,g,A_s).
+\]
+The imitation policy approximates the first factor by a single command
+sequence. Three deterministic forward models approximate the second.
+Given the physical state and the commands, changing the target marker
+alone leaves the block dynamics unchanged. The transition model therefore
+omits \(g\). A short observation history only approximates that state.
+
+\clearpage
+\section{Selection of the Architecture}
+
+Action Chunking with Transformers (ACT) learns sequences of actions
+from demonstrations \cite{act}. A sequence gives the gripper time to
+complete a coordinated approach. It also creates a period during which
+a displaced block can go unnoticed. The scripted demonstrator follows
+one approach convention, which motivates a deterministic policy
+with a sequence output.
+
+DreamZero models video and actions jointly using a pretrained video
+diffusion model \cite{dream}. V-JEPA~2 predicts in a learned representation
+and uses action conditioning for planning \cite{jepa}. La-JEPA couples
+future features and actions during training and can omit feature
+prediction at deployment \cite{la}. In the pushing task, the forecast
+provides a reference position for each subsequent observation.
+
+CheckVLA uses action-conditioned forecasts to determine when to
+interrupt an action sequence \cite{check}. For a single block the discrepancy has a
+physical interpretation in millimetres. Comparing each estimate with
+the true simulator position separates localization error from forecast
+error. The discrepancy alone cannot identify its cause.
+
+\begin{center}
+\small
+\begin{tabular}{@{}p{.21\linewidth}p{.35\linewidth}p{.36\linewidth}@{}}
+\toprule
+Approach & Predicted quantity & Architectural choice\\
+\midrule
+ACT & Action sequence & Eight Cartesian commands\\
+DreamZero & Video and actions & Separate motion and outcome models\\
+V-JEPA 2 & Future features & Predict a compact visual state\\
+La-JEPA & Features and actions & Retain the forecast at run time\\
+CheckVLA & Expected execution & Interrupt an inconsistent push\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Throughout this document, \emph{world-action model} refers to the
+combination of a policy and a forward model sharing a state representation.
+Separate training objectives allow the same policy to be evaluated
+under different interruption rules while its parameters remain fixed.
+
+\begin{example}{A Predictable Failure}
+Suppose the gripper moves parallel to the desired direction but misses
+the block. A correct model predicts a stationary block. Its prediction
+error is then zero even though the task is failing. A separate test for
+progress is needed once the gripper has reached the block.
+\end{example}
+
+\chapter{Prediction of Motion}
+\section{Visual Representation}
+
+A fixed overhead camera supplies a \(64\times64\) RGB image of the
+orange block, the table and the gripper fingers. The renderer hides the
+rest of the arm to prevent the wrist from obscuring the workspace.
+All collision geometry remains active. The goal marker appears only in
+the replay. The controller receives \(g\) separately.
+
+The visual encoder \(E_\phi\) estimates the planar block centre
+\(\tilde b_t=E_\phi(I_t)\) in the table frame. The simulator supplies
+the corresponding coordinates \(b_t\) for supervised training.
+
+\begin{definition}[Latent state]
+Let \(q_t=(\tilde b_t,p_t)\in\R^5\). The state used by the networks is
+\[
+ z_t=(q_t,q_t-q_{t-1})\in\R^{10},\qquad q_{-1}=q_0 .
+\]
+The second half measures displacement over one control interval.
+\end{definition}
+
+The two coordinates form a supervised visual bottleneck. A constant
+encoding cannot fit distinct labelled positions. Retaining the
+displacement distinguishes a sliding block from one at rest at the
+same location. Rotation, friction and hidden contacts remain ambiguous.
+
+\begin{center}
+\begin{tikzpicture}[font=\small,>=Stealth,
+ b/.style={draw=Blue,fill=Blue!5,rounded corners=2pt,align=center,
+ minimum height=10mm,minimum width=24mm}]
+\node[b] (e) at (1.3,3) {RGB image\\and CNN};
+\node[b] (z) at (4.5,3) {State \(z_s\)};
+\node[b] (a) at (7.8,3) {Policy\\\(\pi_\theta\)};
+\node[b] (q) at (11.2,3) {Command\\queue \(A_s\)};
+\node[b] (f) at (7.8,1) {Three forward\\models};
+\node[b,draw=Red,fill=Red!5] (m) at (4.5,1) {Error test};
+\node[b] (o) at (1.3,1) {Later image\\and CNN};
+\draw[->] (e)--(z);
+\draw[->] (z)--(a);
+\draw[->] (a)--(q);
+\draw[->] (q)|-(f);
+\draw[->] (z.south east)--(f.north west);
+\draw[->] (f)--(m);
+\draw[->] (o)--(m);
+\draw[->] (4.5,4.2) node[above]{gripper, history}--(z);
+\draw[->] (7.8,4.2) node[above]{goal}--(a);
+\draw[->,Red] (m.south)--(4.5,-.2)--node[below]{replace remaining commands} (13,-.2)|-(q.east);
+\end{tikzpicture}
+
+{\small The forecast starts from the observation used to issue the plan.
+The red feedback path represents the proposed adaptive controller.}
+\end{center}
+
+\begin{example}{Resolution of the Camera}
+If a \(0.64\) m wide square of the table fills the image, the scale at
+table height is \(10\mm\) per pixel. A \(40\mm\) displacement spans four
+pixels. A two-pixel localization error would consume half this signal.
+The gripper can obscure the block during contact, so the error on
+contact frames warrants separate measurement.
+\end{example}
+
+\clearpage
+\section{Network Dimensions and Training Objectives}
+
+Each convolution uses a \(3\times3\) kernel, stride \(2\) and padding
+\(1\). Flattening the final feature map preserves the spatial ordering
+of its entries. Each convolutional and linear layer includes a bias.
+Hidden layers use ReLU activations. A hyperbolic tangent bounds each
+policy output to the command range \([-1,1]\).
+
+\begin{center}
+\begin{tabular}{@{}llr@{}}
+\toprule
+Network & Dimensions & Parameters\\
+\midrule
+Visual encoder & \(3\to16\to32\to32\), then \(2048\to64\to2\) & 145\,602\\
+Policy & \(12\to128\to128\to24\) & 21\,272\\
+One forward model & \(13\to64\to64\to5\) & 5\,381\\
+\midrule
+Total & One encoder, one policy, three models & 183\,017\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The encoder minimizes the mean squared distance
+\(\mathcal L_E=\mathbb E\|\tilde b_t-b_t\|_2^2\). Its weights remain
+fixed during policy training. Training means and standard deviations
+determine the normalization of the policy inputs. Displacement
+predictions are converted back to metres before integration.
+
+For a demonstration starting at \(s\), the policy output
+\(\pi_\theta(z_s,g)\) consists of \(H\) Cartesian triples. Let \(K\)
+be the number of valid commands up to the earliest of the horizon,
+the next external shift and the episode boundary. The imitation loss is
+\[
+ \mathcal L_\pi=\mathbb E\left[\frac1{3K}\sum_{j=0}^{K-1}
+ \|a_{s+j|s}-a^*_{s+j}\|_1\right].
+\]
+The star denotes the demonstrator's command. Dividing by \(K\) gives
+equal weight to each starting observation, even near a boundary.
+
+For each forward model \(f_i\), the input to the first linear layer
+is the standardized form of the 13 coordinates
+\[
+ (\tilde b_t,\ p_{t,xy}-\tilde b_t,\ p_{t,z},\ q_t-q_{t-1},\ a_t).
+\]
+Expressing the gripper relative to the block preserves the absolute
+position of both. Each member estimates means and standard deviations
+of inputs and output increments on its own training sample. The initial state is
+\(\hat z^i_0=z_s\). Suppressing \(s\) in the rollout indices gives
+the following recurrence for \(j=0,\ldots,K-1\). The length \(K\) counts
+only transitions up to the episode boundary or the next state edit.
+For an edit at observation \(k\), the transition from \(k-1\) to \(k\)
+is excluded. A new window at \(k\) starts with zero displacement.
+\begin{equation}
+ \delta^i_j=f_i(\hat z^i_j,a_{s+j}),\qquad
+ \hat q^i_{j+1}=\hat q^i_j+\delta^i_j,\qquad
+ \hat z^i_{j+1}=(\hat q^i_{j+1},\delta^i_j).
+ \label{eq:roll}
+\end{equation}
+The function \(f_i\) includes the inverse output scaling. For recorded commands,
+the training objective is
+\[
+ \mathcal L_i=\mathbb E\left[\frac1{5K}\sum_{j=1}^K
+ \|D^{-1}(\hat q^i_j-q_{s+j})\|_2^2\right],
+\]
+where \(D\) holds training standard deviations of the five coordinates
+on its diagonal, floored at \(1\mm\). Gradients propagate through the entire
+rollout. Substituting the observed state at every step would hide
+accumulated error. At execution time the queued commands in
+(\ref{eq:roll}) yield eight predictions for comparison with observations.
+
+\chapter{Failure Detection and Replanning}
+\section{Prediction Error and Uncertainty}
+
+Let \(\hat b^i_j\) be the first two coordinates of \(\hat q^i_j\).
+The ensemble consists of \(M=3\) models with independent initializations
+and bootstrap samples of complete training episodes. At age \(j=t-s\), define
+\[
+ \bar b_j=\frac1M\sum_i\hat b^i_j,\qquad
+ e_j=\|\tilde b_t-\bar b_j\|_2,\qquad
+ u_j=\sqrt{\frac1{M-1}\sum_i\|\hat b^i_j-\bar b_j\|_2^2}.
+\]
+The error \(e_j\) becomes available after the command. The disagreement
+\(u_j\) is known when the plan is issued. It measures spread among
+models sharing the same camera estimate. All three can agree on the
+wrong location. Neither quantity is a probability of failure.
+
+\begin{example}{Displacement after the Second Command}
+In millimetres, suppose the three predictions are \((98,50)\),
+\((100,50)\) and \((102,50)\). The camera gives \((100,86)\). Then
+\[
+ \bar b_2=(100,50),\quad u_2=\sqrt{(4+0+4)/2}=2\mm,\quad
+ e_2=\sqrt{0^2+36^2}=36\mm .
+\]
+\begin{center}
+\begin{tikzpicture}[font=\small,>=Stealth]
+\draw[->] (0,0)--(10.3,0) node[right]{age \(j\)};
+\draw[->] (0,0)--(0,2.7) node[above]{error (mm)};
+\foreach \j in {1,...,8}{\draw (1.15*\j,0)--++(0,-.09) node[below]{\j};}
+\draw[Red,dashed] (0,1.08) node[left]{18}--(9.2,1.08);
+\draw[Blue,thick] (0,0)--(1.15,.3)--(2.3,2.16);
+\fill[Blue] (1.15,.3) circle (2pt);
+\fill[Red] (2.3,2.16) circle (2.5pt) node[above]{36};
+\draw[Red,->] (2.3,2.06)--(2.3,.07);
+\node[Ink] at (6.2,1.85) {six commands discarded};
+\end{tikzpicture}
+\end{center}
+With an illustrative threshold of \(18\mm\) and a minimum interval of
+two commands, the observed error triggers immediate replacement
+despite the low disagreement.
+\end{example}
+
+\section{Proposed Decision Rule and Calibration}
+
+The following rule specifies an extension to fixed-interval execution.
+The policy experiments use scheduled renewals. The offline forecast
+experiments measure residuals and disagreement without changing the
+commands. Neither experiment measures the recovery rate of the
+adaptive controller.
+
+Forecast error generally depends on how far ahead the model predicts.
+The calibration protocol requires clean, closed-loop rollouts in which the policy
+executes all eight commands per plan. At each age \(j=1,\ldots,7\),
+\(E_j\) and \(U_j\) denote the respective 95th percentiles of \(e_j\)
+and \(u_j\), each bounded below by \(1\mm\). The decision score is
+\[
+ r_j=\max\{e_j/E_j,\ u_j/U_j\}.
+\]
+A large disagreement shortens the commitment even when the observation
+agrees with the mean. Grouping observed errors by disagreement
+quartile tests whether larger spreads correspond to larger deviations.
+An error-only rule isolates the contribution of disagreement.
+
+\begin{definition}[Stalled push]
+Let \(\tilde d_t=\|\tilde b_t-g\|_2\). A push is stalled if
+\(\tilde d_t>30\mm\), the gripper has been within \(65\mm\) horizontally
+of the estimated block centre and at pushing height (within \(15\mm\)
+of the nominal contact height) throughout observations \(t-3,\ldots,t\),
+and \(\tilde d_{t-3}-\tilde d_t<5\mm\).
+\end{definition}
+
+\section{Replacement of a Plan}
+
+At reset, issue a plan and its forecasts with \(s=0\). Thereafter apply
+the following steps before sending each command at \(t<T\).
+
+\begin{enumerate}
+\item Encode the current image once and update the displacement history.
+If the queue is empty, issue a new plan. Record a scheduled renewal.
+\item Otherwise, for \(j=t-s\ge2\), replace the queue if \(r_j>\lambda\)
+or if \(j\ge3\) and the push is stalled. Record the triggering terms
+and the number of discarded commands.
+\item On either replacement set \(s=t\), rebuild the forecasts from
+\(z_t\) and clear the stall window. Keep the previous observation for
+the velocity estimate. Send the first remaining command and remove it.
+\end{enumerate}
+
+The first command of a new plan is always executed. A disturbance at
+age one can therefore persist for one more step. No alarm is evaluated
+at age eight because the command queue is empty.
+
+The calibration criterion selects the smallest
+\(\lambda\in\{1,1.5,2,3,\infty\}\) satisfying (\ref{eq:budget}) on
+separate validation rollouts with early replacements on fewer than
+\(10\%\) of clean plans, including stalls. If no value qualifies, the
+rule is infeasible under these constraints. Age-wise quantiles alone
+cannot guarantee a low episode alarm rate under repeated testing.
+
+\chapter{Simulation and Training}
+\section{Manipulation Tasks}
+
+The manipulation task uses Gymnasium-Robotics \texttt{FetchPush-v4}
+with MuJoCo \cite{fetch}. The gripper remains closed. A fourth action
+component of zero accompanies each Cartesian triple in \([-1,1]^3\).
+Twenty physics steps of \(2\ms\) give one \(40\ms\) control interval.
+Each episode contains 50 commands. The block centre must remain within
+the table footprint and above \(390\mm\) at every observation. The final
+hold criterion in Chapter~1 replaces the environment's instantaneous
+\(50\mm\) distance test.
+
+The initial separation between block and goal ranges from \(80\) to
+\(180\mm\). The sampling region leaves space for the approach and
+lateral displacement in either direction. The undisturbed and
+disturbed tasks share initial conditions. The policy receives no
+disturbance flag.
+
+\begin{definition}[Approach point]
+For \(d_t>0\), let \(v_t=(g-b_t)/d_t\). A point behind the block at
+distance \(\ell\) has planar coordinates \(h_t=b_t-\ell v_t\).
+\end{definition}
+
+The demonstrator approaches \(h_t\) from above with \(\ell=70\mm\),
+descends to contact height and pushes along \(v_t\). The controller
+clips proportional position corrections to the action limits. Its
+four phases are lifting, alignment, descent and pushing.
+It lifts towards \(520\mm\), descends towards \(421\mm\) and advances
+by up to \(18\mm\) per target update. A lateral error above \(23\mm\)
+during descent or pushing initiates a fresh lift. Within \(19\mm\) of
+the goal it sends zero commands. The phase is logged for diagnosis.
+It is excluded from policy inputs, so similar observations may still
+correspond to different actions.
+
+\begin{example}{Change in the Approach Point}
+Initially \(b=(200,150)\mm\) and \(g=(320,150)\mm\), giving
+\(h=(130,150)\mm\). After a \(40\mm\) lateral shift,
+\[
+ v=\frac{(120,-40)}{\sqrt{120^2+40^2}},\qquad
+ h=(200,190)-70v\simeq(133.6,212.1)\mm .
+\]
+The block moves \(40\mm\) sideways, whereas the new approach point
+moves \(62.1\mm\) in that direction. A correction that simply shifts
+the old path by \(40\mm\) would approach the block at the wrong angle.
+\end{example}
+
+\section{Generation of Demonstrations}
+
+The training corpus contains 700 episodes with reset seeds disjoint
+from the expert evaluation. The counts below include failed attempts
+and physically invalid shifts before filtering.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrp{.55\linewidth}@{}}
+\toprule
+Training episodes & Count & Purpose\\
+\midrule
+Clean expert & 400 & Approach, contact, push and hold\\
+Corrective expert & 200 & Realign after a random \(15\)--\(30\mm\) shift\\
+Exploratory & 100 & Perturb commands near contact and record misses\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Each episode contains 51 RGB observations and 50 transitions. Recorded
+quantities include the gripper pose, block labels, goal, intended and
+applied commands, intervention times and reset seed. Variants of a
+start belong to the same partition. The validation and test sets each
+contain 100 distinct starts. The scripted expert evaluation
+(Section~\ref{sec:expert}) uses a further 50 starts. Calibration of the proposed interruption
+rule requires an independent set of clean starts.
+
+The encoder uses all valid training frames. Imitation uses successful
+expert sequences, including recovery after a shift. A window ends
+before an external shift so that the policy cannot learn to anticipate
+an unobserved event. The forward-model objective includes ordinary
+transitions from failed attempts and excludes injected state changes.
+It conditions on applied commands during training and intended
+commands during execution, when actuator faults are hidden.
+
+\section{Scripted Expert Results}\label{sec:expert}
+
+Each of the 50 starts (seeds 0 through 49) was evaluated under
+four intervention schedules. All 200 episodes were valid. Each file
+contains 51 images, giving 10\,200 observations. The table reports
+measurements for the privileged expert alone.
+
+\begin{center}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Condition & Successful pushes & Median final distance\\
+\midrule
+Clean & 50/50 & \(10.45\mm\)\\
+Lateral shift & 49/50 & \(10.42\mm\)\\
+Actuation loss & 50/50 & \(11.30\mm\)\\
+Visual occlusion & 50/50 & \(10.45\mm\)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+In six actuation trials the three intended commands were already zero.
+The expert uses the simulator position, so masking the image leaves its
+trajectory unchanged. These runs check the intervention mechanism.
+They provide no estimate of the robustness of a learned visual policy.
+
+\begin{example}{Reaching the Goal Too Late}
+After a lateral shift at observation 18 of seed 11, the last five
+distances in millimetres were
+\[
+  (33.061,\ 33.058,\ 33.056,\ 33.055,\ 25.681).
+\]
+The last distance is inside the goal. The maximum is \(33.061\mm\),
+so this episode fails the five-observation test.
+\end{example}
+
+\section{Fitting and Verification}
+
+The encoder and policies use AdamW with initial learning rate
+\(3\cdot10^{-4}\), weight decay \(10^{-4}\) and batches of 32 images
+or 128 action windows. Training ends after 30 epochs or five epochs
+without validation improvement, whichever occurs first. The encoder
+selection criterion is median localization error. Policy selection
+uses clean rollout success with imitation loss as a tie-breaker.
+
+The three forward models use AdamW with the same learning rate,
+weight decay and stopping rule, in batches of 128 windows. Each
+member samples 655 valid episodes with replacement from a corpus
+containing 32\,595 admissible window starts. Selection minimizes
+mean planar distance to the frozen encoder across all eight ages of
+4\,300 complete validation windows. Members initialized with seeds
+101, 202 and 303 attained their lowest validation errors at epoch 30,
+with distances of \(2.14\), \(2.09\) and \(2.02\mm\), respectively.
+
+\section{Held-Out Visual Evaluation}
+
+For 100 held-out starts (seeds 5000 through 5099), let
+\(e_t=1000\|\tilde b_t-b_t\|_2\) denote localization error in
+millimetres. For a set of frames \(J\), the fraction within radius
+\(r\) is
+\[
+ A_r(J)=\frac{1}{|J|}\sum_{t\in J}\mathbf{1}\{e_t\le r\},
+ \qquad r\in\{10,30\}.
+\]
+Contact frames form a subset of the 5100 clean frames. A frame counts
+as contact if a finger touches the block at observation time or during
+any of the preceding 20 physics substeps.
+
+The occlusion experiment pairs 300 masked images with the corresponding
+clean images at the same seeds and times. The mask remains fixed for
+three frames. Its initial location can reveal the approximate centre
+of the block.
+
+\section{Visual Encoder Results}\label{sec:encoder-results}
+
+The training set contained 33\,405 images from 655 episodes. The
+collector rejected 45 of 200 corrective episodes due to penetration
+after a state edit. All 400 clean and 100 exploratory episodes were
+retained. The 100 validation and 100 test starts were disjoint from
+each other and from training.
+
+For training seed 42 the median validation error reached its minimum
+of \(1.039\mm\) at epoch 21. Training stopped at epoch 26 after five
+epochs without improvement. The following measurements use epoch 21.
+Distances are in millimetres. Contact frames form a subset of clean
+frames. The matched rows use the same 300 seed and time pairs.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Frames & Count & Median & 95th percentile & Within 10 & Within 30\\
+\midrule
+Clean & 5100 & 1.15 & 3.11 & 99.51\% & 99.96\%\\
+Clean during contact & 254 & 1.04 & 2.45 & 100\% & 100\%\\
+Matched clean & 300 & 1.06 & 2.91 & 99.33\% & 100\%\\
+Matched masked & 300 & 40.59 & 63.32 & 3.33\% & 29.67\%\\
+Masked during contact & 33 & 37.01 & 65.79 & 0\% & 30.30\%\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Masking increased mean error from \(1.37\mm\) to \(39.21\mm\).
+These results describe one training run with the simplified overhead
+camera. They do not measure the success of a learned push.
+
+\begin{example}{Apparent Motion Caused by a Mask}
+Let \(I_t\) and \(I'_t\) be the unaltered and masked images of the same
+state. For 154 of the 300 pairs,
+\[
+  \|E_\phi(I'_t)-E_\phi(I_t)\|_2\geq 40\mm .
+\]
+The block has identical coordinates in both images. The change in its
+estimated position alone is as large as the physical shift used in the
+recovery test. This ambiguity motivates separate measurements of false alarms under
+occlusion and responses to physical disturbances.
+\end{example}
+
+\chapter{Experimental Evaluation}
+\section{Controllers and Computational Budgets}
+
+A controlled comparison holds the encoder, observations, command limits,
+demonstrations and episode horizon fixed. The single-step behavioural
+cloning (BC) policy predicts one Cartesian triple. Its loss uses
+\(K=1\). Fixed-interval and continuous control share an eight-command
+policy. The proposed adaptive controller adds a forecast and an
+interruption rule to that policy. The table gives the theoretical call counts
+for 50 commands. Section~\ref{sec:policies} compares the single-step,
+eight-command and continuous schedules.
+
+\begin{center}
+\small
+\begin{tabular}{@{}llrr@{}}
+\toprule
+Controller & Replacement rule & Policy calls & Forecasts\\
+\midrule
+Single-step BC & Every command & 50 & 0\\
+Fixed interval & Every 8, 4 or 2 commands & 7, 13 or 25 & 0\\
+Continuous & First command of each new plan & 50 & 0\\
+Adaptive & Expiry or interruption & 7--25 & One per plan\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+One forecast includes all three models. A fixed-interval controller
+needs the current and preceding images at each renewal to estimate
+displacement. Caching shared frames avoids duplicate encoding. Each
+method receives the same image stream and incurs the cost of the
+operations it performs.
+
+\begin{example}{Cost of Monitoring}
+Suppose encoding takes \(1\ms\), a policy call \(0.2\ms\) and a complete
+forecast \(0.8\ms\). The calculation excludes other overhead. Continuous
+replanning takes \(50(1+0.2)=60\ms\). An adaptive controller issuing
+13 plans takes \(50+13(0.2+0.8)=63\ms\). It saves 37 policy calls but
+spends \(3\ms\) more. Under these assumptions it must issue at most
+ten plans to fit the continuous controller's budget.
+\end{example}
+
+The allowance \(B\) equals mean continuous inference time per clean
+validation episode after warm-up. It remains fixed during testing.
+Among fixed intervals satisfying the allowance, the selection criterion
+is highest disturbed validation success, with lower cost breaking ties.
+Two measured costs are comparable within a tolerance of \(5\%\).
+Results above the allowance serve as references.
+
+A separate equal-cost comparison can isolate the effect of replacement
+timing. Under this protocol, every controller encodes the image,
+generates a candidate sequence and evaluates the forecast at every
+tick. Only the decision to adopt the candidate varies. Padding the last
+rollouts to eight steps keeps the workload constant. Such a comparison
+measures the effect of the decision rule, whereas deployment cost
+depends on the work each controller actually performs.
+
+\clearpage
+\section{Disturbances and Scoring}
+
+For the controller comparisons the reset seed determines an intervention index \(k\) sampled uniformly
+from 15 through 25 and a lateral sign sampled from \(\{-1,1\}\).
+Observation \(k\) follows the first \(k\) commands. A shift or mask
+starts at that observation. Actuation loss affects the next three
+commands. Matching the schedule across controllers prevents differences
+in contact timing from changing the assigned intervention time.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lp{.66\linewidth}@{}}
+\toprule
+Condition & Intervention\\
+\midrule
+Clean & Leave all commands and observations unchanged.\\
+Lateral shift & Translate the block \(40\mm\) perpendicular to the initial
+push direction, preserving velocity.\\
+Actuation loss & Set the next three Cartesian commands to zero after
+the policy issues them.\\
+Visual occlusion & Mask the same \(12\times12\) pixel region centred on the
+block at onset for three frames. Leave the physical state unchanged.\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+If a lateral shift causes interpenetration with the gripper for any
+controller, the entire matched start is excluded from that comparison.
+The denominator therefore counts only starts valid for every controller.
+The presence of contact at the intervention distinguishes shifts during
+a push from those occurring away from contact.
+
+Each condition is characterized by success rate, median final distance,
+policy calls, discarded commands, mean inference cost, 95th percentile
+tick latency and deadline misses. End-to-end timing includes rendering
+and simulation. Batch size one represents online execution. For GPU
+inference, synchronization at timing boundaries accounts for queued
+device work.
+
+For a shift at observation \(k\), define recovery time as
+\[
+ 40\ms\cdot\min\{j\ge0:k+j+4\le T,\
+ \max_{0\le i<5}d_{k+j+i}\le30\mm\}.
+\]
+An empty set indicates no recovery within the episode. The median
+recovery time is conditional on recovery. For the proposed detector,
+an early alarm within four observations of a shift counts as a detected
+event. A scheduled renewal can rescue a push without detecting the
+shift. Alarm delay, missed events and false alarms during clean or
+masked observations therefore complement final success.
+
+\section{Paired Comparison Protocol}
+
+The multi-seed protocol specifies three training seeds, twelve clean
+validation starts per epoch and 100 matched test starts. The fixed
+intervals are two, four and eight commands. For each reset, the paired
+difference in success is averaged over training seeds. Resampling
+the retained reset groups with replacement 2,000 times gives a
+95\% percentile interval. For the proposed adaptive controller, omitting disagreement or the
+stall test in separate comparisons would isolate their respective
+contributions under the same calibration budget.
+
+\section{Policy Results on the CPU}\label{sec:policies}
+
+The CPU experiment used training seed 42 and the frozen visual encoder
+from epoch 21 (Section~\ref{sec:encoder-results}). For gripper coordinates \(p_t\), the policy
+receives the following invertible rearrangement of \((z_t,g)\):
+\[
+ \bigl(g-\tilde b_t,\ p_{t,xy}-\tilde b_t,\ p_{t,z},\ q_t-q_{t-1},\ g\bigr).
+\]
+The twelve inputs are standardized using training statistics with a
+\(1\mm\) standard deviation floor. The 400 clean and 153 corrective
+successes contribute 27\,650 action windows. Each window ends at
+the next external shift or episode boundary if either occurs within
+the prediction horizon. Both networks use two
+128-unit hidden layers. The single-step network has 18\,563 parameters.
+The eight-step network has 21\,272.
+
+Checkpoint selection used six clean validation starts and the
+tie-breaking criterion described above. The chunked policy executed
+all eight commands between renewals during validation. The selected
+epochs were 14 of 19 for single-step cloning and 27 of 30 for
+chunking. Caching encoder features took 7.27 seconds. Training with
+validation took 39.60 and 58.10 seconds respectively, using one
+PyTorch CPU thread.
+
+The comparison used 20 matched starts (seeds 5000 through 5019).
+The continuous controller executed the first command of each new
+eight-command plan. The full-chunk controller executed all eight.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Condition & Single step & Full chunk & Continuous\\
+\midrule
+Clean & 5/20 & 14/20 & 14/20\\
+Lateral shift & 4/14 & 0/14 & 5/14\\
+Command loss & 9/20 & 14/20 & 13/20\\
+Occlusion & 6/20 & 14/20 & 12/20\\
+\midrule
+Mean inference per tick (ms) & 0.898 & 0.255 & 0.893\\
+95th percentile inference (ms) & 1.266 & 1.059 & 1.268\\
+95th percentile loop (ms) & 7.730 & 7.189 & 7.581\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The last two columns share a checkpoint. Six shifted starts were
+invalid for at least one controller and excluded across all three.
+Full chunks skipped all masked observations in ten of twenty trials.
+Inference summaries pool the valid matched ticks, including buffered
+commands. No complete loop exceeded \(40\ms\). The clean validation
+budget was \(44.58\ms\) per episode. Full chunks stayed within it in
+all four conditions. The other methods exceeded it in some conditions.
+
+\begin{example}{A Late Correction}
+On shifted seed 5000 the eight-command controller ended with distances
+of \((31.01,23.63,22.36,22.84,22.90)\mm\). The last four observations
+lay inside the target. The first of the five exceeded \(30\mm\), so
+this push failed the hold criterion.
+\end{example}
+
+Both execution schedules succeeded on 14 of 20 clean pushes. On the
+14 valid shifted starts, continuous control succeeded five times and
+full chunks never satisfied the hold criterion. These estimates come
+from a single training seed and do not establish which replacement
+interval is best across training seeds.
+
+\section{Policy Evaluation Across Three Training Seeds}
+
+The GPU experiment used the same frozen visual encoder and 27\,650
+training windows. Each of three training seeds (42, 43 and 44) yielded
+one single-step policy and one eight-command policy. Checkpoint
+selection used twelve clean validation starts. For each seed, all
+four execution intervals shared the same eight-command checkpoint.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Controller & Clean & Lateral shift & Command loss & Occlusion\\
+\midrule
+Single-step BC & 96/300 & 14/123 & 91/300 & 88/300\\
+Eight commands & 215/300 & 12/123 & 170/300 & 194/300\\
+Four commands & 248/300 & 20/123 & 212/300 & 192/300\\
+Two commands & 241/300 & 25/123 & 218/300 & 211/300\\
+Continuous & 155/300 & 22/123 & 150/300 & 158/300\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Of the 100 starts, 59 produced interpenetration after the lateral
+edit for at least one combination of controller and training seed.
+The matched comparison retains \(41\cdot3=123\) trials per controller.
+Consequently, its estimates describe a restricted set of starting
+conditions. The three seeds for a given start share the same disturbance
+schedule.
+
+Replanning every four commands yielded the highest clean success
+(\(82.7\%\)). After displacement the two-command interval exceeded the
+four-command interval by \(5/123\), or 4.1 percentage points.
+The paired 95\% bootstrap interval for this difference was
+\([-4.9,13.8]\) percentage points. The data do not establish an
+advantage for either interval under displacement. During occlusion
+the full-chunk controller encoded at least one masked observation in
+165 of 300 episodes, compared with all 300 for the other controllers.
+
+\begin{example}{Recovery Followed by Loss of the Goal}
+Continuous replanning produced a five-observation hold after the shift
+in \(123-96=27\) trials. Of these, 22 also satisfied the final hold.
+Counting the first hold as success would give \(22.0\%\) instead of
+\(17.9\%\). The median time to the start of the first qualifying hold
+among the 27 recoveries was \(680\ms\).
+\end{example}
+
+\subsection{Inference and Training Costs}
+
+The table gives inference times in milliseconds. The first two columns
+pool ticks across matched conditions, including commands drawn from
+the queue. The final column gives mean episode cost on clean starts.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Controller & Mean per tick & 95th percentile per tick & Clean episode\\
+\midrule
+Single-step BC & 1.326 & 1.654 & 65.67\\
+Eight commands & 0.334 & 1.431 & 16.48\\
+Four commands & 0.601 & 1.533 & 29.76\\
+Two commands & 1.092 & 1.590 & 53.62\\
+Continuous & 1.324 & 1.652 & 65.43\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The validation allowance was \(65.74\ms\) per episode. All three
+fixed intervals met the allowance in every condition. Single-step BC
+and continuous execution exceeded it under each disturbance. The
+95th percentile of complete loop time ranged from \(5.88\ms\) to
+\(6.48\ms\). No matched tick exceeded \(40\ms\).
+
+The six training runs took 377.82 seconds in total, including
+validation and checkpoint writes. Optimization accounted for 37.14
+seconds. Peak PyTorch allocation reached 75.95 MiB and peak reserved
+memory reached 90 MiB. The selected epochs in seed order were
+\(1,25,4\) for single-step BC and \(30,16,13\) for chunking.
+For BC seed 42, validation action error decreased from 0.0754 to
+0.0467 over six epochs. The first epoch achieved six successes in
+twelve validation trials, a count unmatched in the next five epochs.
+The selected policy succeeded in 24 of 100 clean test trials.
+A single validation outcome changes the selection score by
+\(1/12\), or 8.3 percentage points.
+
+
+\section{Action-Conditioned Prediction}
+
+The eight-command policy trained with seed 42 issues six complete
+plans on each of 100 new starts (seeds 6000 through 6099).
+A plan begins at \(s\in\{0,8,16,24,32,40\}\). The model receives
+\(z_s\) and the entire intended command sequence. No subsequent
+observation enters the forecast. For age \(j\) define the physical
+error and the error of a stationary estimate by
+\[
+ d_{s,j}=\|\bar b_j-b_{s+j}\|_2,\qquad
+ d^0_{s,j}=\|\tilde b_s-b_{s+j}\|_2 .
+\]
+Both forecasts start with the same visual information. The stationary
+estimate therefore incurs localization error even on a motionless block.
+
+\subsection{Error over the Prediction Horizon}
+
+Each row summarizes the same 600 clean plans in millimetres. The first
+two error columns give the mean and 95th percentile of \(d_{s,j}\).
+The remaining columns give means for the stationary estimate, the
+residual against the next visual estimates, the three-dimensional
+gripper error and the ensemble spread, respectively.
+
+\begin{center}
+\small
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+Age & Physical & P95 & Stationary & Visual & Gripper & Spread\\
+\midrule
+1 & 2.56 &  4.16 &  4.65 & 1.17 & 0.51 & 0.48\\
+2 & 3.09 &  5.91 &  7.05 & 1.84 & 1.02 & 0.79\\
+3 & 3.55 &  7.37 &  9.30 & 2.32 & 1.41 & 1.11\\
+4 & 3.99 &  8.27 & 11.41 & 2.81 & 1.62 & 1.34\\
+5 & 4.38 & 10.13 & 13.37 & 3.61 & 1.82 & 1.53\\
+6 & 5.10 & 12.62 & 15.51 & 4.83 & 2.06 & 1.71\\
+7 & 5.72 & 15.35 & 18.16 & 5.48 & 2.25 & 1.90\\
+8 & 6.13 & 16.17 & 20.97 & 5.52 & 2.39 & 2.08\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Over 4\,800 predictions the three members obtained mean physical
+errors of \(4.63\), \(4.44\) and \(4.39\mm\). Their mean trajectory
+achieved \(4.31\mm\) against \(12.55\mm\) for the stationary estimate.
+The paired reduction was \(8.24\mm\) with a 95\% bootstrap interval
+of \([7.53,8.92]\mm\). Each of 2\,000 resamples drew 100 reset seeds
+with replacement, keeping the six plans from each start together.
+
+At least one finger touched the block in 109 plans. Mean error over
+these plans was \(5.30\mm\), compared with \(4.10\mm\) for the other
+491 plans. Restricting the comparison to the 238 individual intervals
+with contact gave \(6.22\mm\) for the ensemble and \(17.97\mm\) for
+the stationary estimate.
+
+\begin{example}{A Small Visual Residual with a Large Physical Error}
+At observation 40 of reset 6027 the physical block position was
+approximately \((1310,1017)\mm\). The encoder returned
+\((1341,602)\mm\). One command later the forecast lay \(0.24\mm\)
+from the new visual estimate and \(414.73\mm\) from the physical
+block. The spread was \(2.18\mm\). All three members inherited
+the same initial localization error. The trial remains in the means.
+\end{example}
+
+\subsection{Matched Disturbances}
+
+To measure the effect of an unobserved event at a fixed forecast age,
+replay the commands preceding \(s=16\) and keep the next eight
+commands unchanged in the predictor. In one replay the simulator
+moves the block \(40\mm\) sideways at observation 18. In another
+it suppresses commands 18 through 20. The shift affects age 2 and
+command loss first affects age 3. Fourteen shifts caused overlap and
+were excluded with their corresponding controls.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Condition & Plans & Mean & Age 8 & Stationary at age 8\\
+\midrule
+Shift control & 86 & 4.60 & 7.71 & 73.56\\
+Lateral shift & 86 & 43.18 & 61.30 & 62.24\\
+Command loss control & 100 & 4.73 & 7.98 & 72.15\\
+Command loss & 100 & 19.44 & 33.16 & 43.05\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+All errors are in millimetres. Replacing the intended commands with
+the recorded actuator inputs in a retrospective calculation reduced
+the mean endpoint error under command loss from \(33.16\mm\) to
+\(5.90\mm\). These inputs are unavailable when the plan is issued.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{trajectories.png}
+\caption{Eight-step trajectories relative to the physical block at
+observation 16. Reset 6094 ranks 44th among 86 valid shifts by
+increasing endpoint error. The forecast is identical in all three
+replays. The lower panels show physical error after each command.}
+\end{figure}
+
+\subsection{Disagreement and Physical Error}
+
+At a fixed age \(j\), Spearman's coefficient measures the correlation
+between the ranks of \(u_j\) and \(d_{s,j}\) across plans. Conditioning
+on age avoids attributing the growth of both quantities over time to
+an association across plans. At age 8 the clean coefficient was
+\(0.542\). Mean errors by increasing quartile of disagreement were
+\(2.32\), \(4.29\), \(5.63\) and \(12.28\mm\).
+
+The endpoint coefficient was \(0.285\) for clean plans with contact,
+\(-0.199\) after displacement and \(-0.178\) under command loss.
+Each disturbed trajectory shares its initial state and intended actions
+with its control. Equation~(\ref{eq:roll}) therefore produces exactly
+the same spread for both. Spread can rank some clean forecasts by
+difficulty, but cannot distinguish the two outcomes of a matched plan.
+
+\section{Computational Requirements}
+
+The GPU benchmarks for the encoder and policies used an AMD Ryzen 7 6800H, approximately 14 GiB of
+system memory and an NVIDIA RTX 3060 Laptop GPU. Encoder training
+used PyTorch 2.11.0 with CUDA 12.8 and took 83.96 seconds, including
+validation and checkpoint writes. Peak PyTorch allocation was
+78.23 MiB and peak reserved memory was 92.00 MiB. The two numbers
+overlap and exclude memory used outside the PyTorch allocator.
+
+\begin{example}{Storage of Training Images}
+For 700 episodes the uncompressed image array occupies
+\[
+ 700\cdot51\cdot64\cdot64\cdot3
+ =438\,681\,600\ \text{bytes}\simeq418.4\ \text{MiB}.
+\]
+The 183\,017 single-precision weights occupy about \(0.70\) MiB.
+Activations, optimizer state, simulator buffers and the runtime are
+additional. Storing each image once and caching its estimated coordinates
+avoids replicating the image in overlapping action windows.
+\end{example}
+
+The forward models were fitted and timed separately with one
+PyTorch CPU thread. Encoding and caching the training and validation
+observations took \(8.78\) seconds. The three fits took \(69.82\)
+seconds in total. The linear layers perform
+\[
+ 3\cdot8\,(13\cdot64+64^2+64\cdot5)=125\,952
+\]
+multiply--accumulate operations per plan. With batch size one,
+300 measurements after 30 warm-up calls gave a mean of \(0.326\) ms
+for one model and \(1.000\) ms for the ensemble including reduction.
+The corresponding 95th percentiles were \(0.400\) and \(1.114\) ms.
+These measurements exclude rendering, encoding, policy inference
+and simulation.
+
+Training time measures a different workload from online inference.
+The relevant quantity for control is the time between receiving an
+observation and issuing a command. An interruption rule is useful
+under the objective in (\ref{eq:budget}) only if it improves recovery
+within the specified cost and latency limits.
+
+\begin{thebibliography}{9}
+\bibitem{act} T. Z. Zhao et al.
+\emph{Learning Fine-Grained Bimanual Manipulation with Low-Cost Hardware}.
+2023. \paper{2304.13705}.
+\bibitem{dream} S. Ye et al.
+\emph{World Action Models are Zero-shot Policies}.
+2026. \paper{2602.15922}.
+\bibitem{jepa} M. Assran et al.
+\emph{V-JEPA 2: Self-Supervised Video Models Enable Understanding,
+Prediction and Planning}. 2025. \paper{2506.09985}.
+\bibitem{la} M. Cl\'emente et al.
+\emph{La-JEPA: Compact Robot Policies with Latent World Modeling}.
+2026. \paper{2611.08156}.
+\bibitem{check} Y. Liu et al.
+\emph{CheckVLA: Execution-Time Verification with Action-Conditioned
+World Model for Long-Horizon Mobile Manipulation}.
+2026. \paper{2607.26789}.
+\bibitem{fetch} Farama Foundation.
+\href{https://robotics.farama.org/main/envs/fetch/push/}
+{Gymnasium-Robotics, Fetch Push environment}.
+Action space, control interval, rewards and version history.
+\end{thebibliography}
+\end{document}

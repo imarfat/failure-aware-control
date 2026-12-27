@@ -1,0 +1,20 @@
+# Both compute profiles use the same frozen encoder and policy.
+encoder = "runs/encoder-42/best.pt"
+policy = "runs/policy-gpu/s42-h8/best.pt"
+dataset = "data/encoder-v1"
+# Each seed controls one model initialization and whole-episode bootstrap sample.
+seeds = [101, 202, 303]
+epochs = 30
+patience = 5
+batch_size = 128
+learning_rate = 0.0003
+weight_decay = 0.0001
+
+[evaluation]
+# The reset range is [start, start + count). Intervention indexes the observation after a command.
+# Warmup and repetitions count complete batch-one forecasts per timing measurement.
+start = 6000
+count = 100
+intervention = 18
+warmup = 30
+repetitions = 300

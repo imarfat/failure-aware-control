@@ -1,0 +1,92 @@
+{
+  "s42-h1": {
+    "epochs": 6,
+    "best": {
+      "epoch": 1,
+      "train_l1": 0.1026459987426537,
+      "val_l1": 0.0753747895359993,
+      "clean_success": 0.5,
+      "seconds": 3.522247208000408
+    },
+    "seconds": 20.86867610199988,
+    "optimization_seconds": 2.014221641002223,
+    "parameters": 18563,
+    "allocated_mib": 75.9052734375,
+    "reserved_mib": 88.0
+  },
+  "s42-h8": {
+    "epochs": 30,
+    "best": {
+      "epoch": 30,
+      "train_l1": 0.04104048054645117,
+      "val_l1": 0.03960958123207092,
+      "clean_success": 0.9166666666666666,
+      "seconds": 2.897488157001135
+    },
+    "seconds": 88.98105448299975,
+    "optimization_seconds": 9.38699873600126,
+    "parameters": 21272,
+    "allocated_mib": 75.9462890625,
+    "reserved_mib": 90.0
+  },
+  "s43-h1": {
+    "epochs": 30,
+    "best": {
+      "epoch": 25,
+      "train_l1": 0.027180275115139013,
+      "val_l1": 0.02551567740738392,
+      "clean_success": 0.4166666666666667,
+      "seconds": 3.9309299689994077
+    },
+    "seconds": 116.66409382500024,
+    "optimization_seconds": 9.849645033002162,
+    "parameters": 18563,
+    "allocated_mib": 75.9052734375,
+    "reserved_mib": 90.0
+  },
+  "s43-h8": {
+    "epochs": 21,
+    "best": {
+      "epoch": 16,
+      "train_l1": 0.04650874049926537,
+      "val_l1": 0.04420929774641991,
+      "clean_success": 0.75,
+      "seconds": 3.0999299499999324
+    },
+    "seconds": 65.5535384040013,
+    "optimization_seconds": 7.2189563080009975,
+    "parameters": 21272,
+    "allocated_mib": 75.9462890625,
+    "reserved_mib": 90.0
+  },
+  "s44-h1": {
+    "epochs": 9,
+    "best": {
+      "epoch": 4,
+      "train_l1": 0.05873479970756103,
+      "val_l1": 0.053620945662260056,
+      "clean_success": 0.3333333333333333,
+      "seconds": 3.6178438139995706
+    },
+    "seconds": 32.65308205600013,
+    "optimization_seconds": 2.85528431500461,
+    "parameters": 18563,
+    "allocated_mib": 75.9052734375,
+    "reserved_mib": 90.0
+  },
+  "s44-h8": {
+    "epochs": 18,
+    "best": {
+      "epoch": 13,
+      "train_l1": 0.049550926939703886,
+      "val_l1": 0.046862199902534485,
+      "clean_success": 0.75,
+      "seconds": 2.881806866000261
+    },
+    "seconds": 53.09944734200144,
+    "optimization_seconds": 5.817211133005912,
+    "parameters": 21272,
+    "allocated_mib": 75.9462890625,
+    "reserved_mib": 90.0
+  }
+}

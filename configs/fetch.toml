@@ -1,0 +1,26 @@
+[task]
+# Distances are in metres. Horizon and hold count control intervals and final observations.
+horizon = 50
+min_distance = 0.08
+max_distance = 0.18
+tolerance = 0.03
+hold = 5
+camera_distance = 0.78
+
+[disturbance]
+# Onset is an inclusive observation index range. Duration counts commands or frames.
+# Shift is in metres and mask is the side length in pixels.
+first = 15
+last = 25
+shift = 0.04
+duration = 3
+mask = 12
+
+[training]
+# Supervised visual encoder settings.
+seed = 42
+epochs = 30
+batch_size = 32
+lr = 0.0003
+weight_decay = 0.0001
+patience = 5

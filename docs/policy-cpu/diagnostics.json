@@ -1,0 +1,35 @@
+{
+  "Chunk-1": {
+    "shift_trials": 14,
+    "no_recovery": 9,
+    "median_recovery_ms": 600.0,
+    "masked_trials": 20,
+    "encoded_mask_trials": 20,
+    "mean_inference_ms": 0.8929132513608115,
+    "p95_inference_ms": 1.2677075509600395,
+    "p95_loop_ms": 7.580899100321403,
+    "loop_misses": 0
+  },
+  "BC": {
+    "shift_trials": 14,
+    "no_recovery": 10,
+    "median_recovery_ms": 700.0,
+    "masked_trials": 20,
+    "encoded_mask_trials": 20,
+    "mean_inference_ms": 0.8977703610739932,
+    "p95_inference_ms": 1.2661062003644472,
+    "p95_loop_ms": 7.729763650422682,
+    "loop_misses": 0
+  },
+  "Chunk-8": {
+    "shift_trials": 14,
+    "no_recovery": 14,
+    "median_recovery_ms": null,
+    "masked_trials": 20,
+    "encoded_mask_trials": 10,
+    "mean_inference_ms": 0.2552393837740473,
+    "p95_inference_ms": 1.0592009012725612,
+    "p95_loop_ms": 7.188993750241933,
+    "loop_misses": 0
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "clean": {
+    "success": 50,
+    "valid": 50,
+    "total": 50,
+    "median_final_mm": 10.45,
+    "failed_seeds": []
+  },
+  "shift": {
+    "success": 49,
+    "valid": 50,
+    "total": 50,
+    "median_final_mm": 10.42,
+    "failed_seeds": [
+      11
+    ]
+  },
+  "loss": {
+    "success": 50,
+    "valid": 50,
+    "total": 50,
+    "median_final_mm": 11.3,
+    "failed_seeds": [],
+    "changed_commands_in_episodes": 44
+  },
+  "occlusion": {
+    "success": 50,
+    "valid": 50,
+    "total": 50,
+    "median_final_mm": 10.45,
+    "failed_seeds": []
+  }
+}
