@@ -1,0 +1,227 @@
+{
+  "spec": {
+    "source": "runs/recovery-cpu",
+    "rounds": 3,
+    "episodes_per_round": 192,
+    "train_start": 20000,
+    "validation": {
+      "start": 21000,
+      "count": 16
+    },
+    "test": {
+      "start": 22000,
+      "count": 100
+    },
+    "seeds": [
+      42,
+      43,
+      44
+    ]
+  },
+  "specs": [
+    [
+      "parent",
+      3,
+      "parent",
+      "1",
+      [
+        42,
+        43,
+        44
+      ]
+    ],
+    [
+      "expertfit",
+      3,
+      "expertfit",
+      "1",
+      [
+        42,
+        43,
+        44
+      ]
+    ],
+    [
+      "continuous",
+      3,
+      "aligned",
+      "1",
+      [
+        42,
+        43,
+        44
+      ]
+    ],
+    [
+      "history",
+      3,
+      "history",
+      "1",
+      [
+        42,
+        43,
+        44
+      ]
+    ],
+    [
+      "eight",
+      3,
+      "aligned",
+      "8",
+      [
+        42,
+        43,
+        44
+      ]
+    ],
+    [
+      "four",
+      3,
+      "aligned",
+      "4",
+      [
+        42,
+        43,
+        44
+      ]
+    ],
+    [
+      "two",
+      3,
+      "aligned",
+      "2",
+      [
+        42,
+        43,
+        44
+      ]
+    ],
+    [
+      "dense",
+      3,
+      "aligned",
+      "dense",
+      [
+        42,
+        43,
+        44
+      ]
+    ],
+    [
+      "burst",
+      3,
+      "aligned",
+      "burst",
+      [
+        42,
+        43,
+        44
+      ]
+    ]
+  ],
+  "hashes": {
+    "runs/robust-cpu/v1/scores.json": "a2f5dbe698ced598703e63d9ac64e7ec097c2c108c10d0ca59564eb4a0bb2c28",
+    "runs/robust-cpu/v2/scores.json": "8c1343d29e3ca8d791c7f5991622c90d263a5eccb90e563233517217c5dcdb8c",
+    "runs/robust-cpu/v3/scores.json": "1f1b77cda7971a73d629f90f2c3b63a65761b7c3658c34115d846b336740fb6d",
+    "runs/robust-cpu/memory/scores.json": "216e97b9bcaedd82f6fa7321854b1f42216925217bdbefabc561355d1554d2f7",
+    "runs/robust-cpu/cadence/scores.json": "91379d8161cfcc788504e40082feebba11f8cf2bd9b8433c395628e8241ae362",
+    "runs/robust-cpu/adaptive/scores.json": "d2bc7221a3845ea6cef4a2dabbd02ee7043a5d36c3b59bdb6cc1528033f1956b",
+    "runs/robust-cpu/pilot-latency.json": "b0dba8b0e1db74a7f0dab7c78dfdad7d05c1f8d2b951f888f56e1fc3bde36a58",
+    "runs/robust-cpu/history-errors.json": "3badb76bc27981b6c439ef07b1a76e528b523a4fa5567ac640e0e1008395e395",
+    "runs/robust-cpu/diagnosis.json": "30df31a5fb3f1034990e438eb68dc858440064659548fc383a24670de2c246bd",
+    "runs/robust-cpu/expert.json": "69ba66a190ad48847a2f26491ce8a4887cbac860531f22aeca72bb1311eea0ea",
+    "runs/robust-expert/v3/scores.json": "64cb2d74299c6a0c08694a104cc954f12d4e08062505364f050bb3bae0758e19",
+    "runs/recovery-cpu/manifest.json": "fbf813255f8c306417614e0ff92c2b439fd1a9b92a48ff5d8847bd6160e8c342",
+    "runs/robust-cpu/r3/aligned-42.pt": "cb049380b2662a43fe44d020d7df92123dc321f13308df0e9d87645c21e05b0d",
+    "runs/robust-cpu/r3/history-42.pt": "2efc758294c7a01128b9c3f191be3c8950ad38be1cc505ccff8eae4b9928348e",
+    "runs/robust-expert/r3/aligned-42.pt": "dac5a19983afd3406682a00da3151b85dcf5dbe40f5c2b38d2a9f1fc93deeb74",
+    "runs/recovery-cpu/policies-cpu/s42-h8/best.pt": "917f5c94e57b89716351f6c86bb73803be4816f9a99b36da6b12b15304be57aa",
+    "runs/robust-cpu/r3/aligned-43.pt": "9639be61b1c813b0d66c9a1bbba52792be54c8f9a30a84fef71b4b318e48cd11",
+    "runs/robust-cpu/r3/history-43.pt": "2d256c25db415346a921ad778441d7ff759966e9c9fa81c8f9079ac162e276a3",
+    "runs/robust-expert/r3/aligned-43.pt": "e8eb7e9a8c1f377fbd313cc2a8eb108060dbc9afca6a875361467e70d7e43267",
+    "runs/recovery-cpu/policies-cpu/s43-h8/best.pt": "4f3bd41e89f9d50eedcf630fcc90f8d27fec7b5405ee3f854f5117873c8bc51a",
+    "runs/robust-cpu/r3/aligned-44.pt": "b752ba621191cd15c849528f6913c99e002f875f63b8e56511f8fd976a0d34e8",
+    "runs/robust-cpu/r3/history-44.pt": "855c979ca85862d9d2a41f3f8269dccc3c66e842135eaf9a84ae98bd4d5522ff",
+    "runs/robust-expert/r3/aligned-44.pt": "6fceac32faaf902aaf9afdc612ffc56f2a845e67859b2f4c433bc4daafbac32d",
+    "runs/recovery-cpu/policies-cpu/s44-h8/best.pt": "e06841818578a95a1f7da548176e3ce5b161ba1ea123d4cba27ce08b49729b57"
+  },
+  "frozen": {
+    "runs/encoder-42/best.pt": "bc62087804c497108c9059d6dbd241888b39792c0d6c29957645a177bf4c9f27",
+    "runs/policy-gpu/run.json": "1857e3d24633fbd1cc0167389704718a56665a22ff76600446aa9200e42bd0fb",
+    "runs/dynamics-gpu/run.json": "1c5122d58a3110771032b40aceff291f725dcc19e10a84e05e543b20e0790d5e",
+    "runs/policy-gpu/s42-h8/best.pt": "6fda70b3476436aed9c98e4df925821e7398d6bb95dace76117d6db8b95b19c4",
+    "runs/policy-gpu/s42-h1/best.pt": "99a2a08806437ba6b9ebe36ff0712fb2fb88da66a2f26bf6b5c578612eb4b61c",
+    "runs/policy-gpu/s43-h1/best.pt": "40d92b8a189067cf225aad4b4d23a3092287fd6a17788407a62bf9c3f63c032a",
+    "runs/policy-gpu/s43-h8/best.pt": "20c844bf475a588f1f66ee2d6dee01536c9808315c55f0d8a66ff786816d4f29",
+    "runs/policy-gpu/s44-h1/best.pt": "1b044e55c85c437813ea21eef2d7fc6d66eeb0261769935f8b918ed4ec0afc3b",
+    "runs/policy-gpu/s44-h8/best.pt": "a6d68a75cbf0a3ab0ec1e238109ecf6cef35ce32f931f438b59c4f3cd9f3382c",
+    "runs/dynamics-gpu/model-101/best.pt": "83988739d4113662a2fbb5a48b0cd9c59464ad67508a08d1e4a8eb1216a10272",
+    "runs/dynamics-gpu/model-202/best.pt": "aa191e9a61eeb634b71a7fa0378741f84c13fe8ec015ecaed986a1b6df65ac41",
+    "runs/dynamics-gpu/model-303/best.pt": "6d2a20a6e1a461e419e3e2bf459128437d91a529ff327afcaae679f202485d0c"
+  },
+  "rule": {
+    "threshold": 3.0,
+    "limits_mm": {
+      "42": {
+        "three": [
+          3.547604825955371,
+          5.025017947701128,
+          6.747300231840038,
+          8.164391365015396,
+          12.390650425342294,
+          18.19987604237511,
+          21.134635704020212
+        ],
+        "one": [
+          4.1785290318050645,
+          5.612279181566524,
+          8.272856446279851,
+          9.104172152339977,
+          12.176827809763367,
+          18.493919493765446,
+          21.28373230108302
+        ]
+      },
+      "43": {
+        "three": [
+          3.8963632801174155,
+          7.14552185777675,
+          9.101171249711625,
+          11.26267670513336,
+          13.689781307585225,
+          19.64974430323686,
+          22.3244250932105
+        ],
+        "one": [
+          3.913961996351106,
+          7.7285835248745505,
+          10.026292544655153,
+          12.246084522160496,
+          15.131437217412676,
+          18.958932283267767,
+          21.302588100872907
+        ]
+      },
+      "44": {
+        "three": [
+          3.7165793442866826,
+          6.01076605395421,
+          8.293536272903017,
+          10.544671938716395,
+          13.13147495011411,
+          18.611472936145724,
+          21.64278951606445
+        ],
+        "one": [
+          4.073273906049895,
+          6.47021869246942,
+          8.657574068694329,
+          12.735070429843937,
+          15.12246247452951,
+          19.590305537983983,
+          24.298594539795943
+        ]
+      }
+    }
+  }
+}

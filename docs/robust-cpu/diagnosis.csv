@@ -1,0 +1,301 @@
+seed,fit,success,oracle,extra,no_touch,lost,peak_mm,median_mm,category
+18000,42,True,True,,,,,,
+18000,43,False,False,False,True,False,3.38069386239449,0.8870819843512044,incorrect approach
+18000,44,False,False,False,False,True,3.9392906659380214,1.239751022983707,lost contact
+18008,42,True,False,,,,,,
+18008,43,False,False,False,False,False,8.094291974539034,1.380407194380365,ineffective correction
+18008,44,False,False,False,True,False,2.605156091082437,1.2116664985665184,incorrect approach
+18016,42,False,False,False,False,True,2.321890101276754,0.9417716303761924,lost contact
+18016,43,True,False,,,,,,
+18016,44,False,False,False,False,False,29.14664018444753,1.4212298154397351,ineffective correction
+18024,42,True,True,,,,,,
+18024,43,False,False,False,False,True,142.42429289906215,2.3639668882441374,lost contact
+18024,44,True,True,,,,,,
+18032,42,True,True,,,,,,
+18032,43,False,False,False,False,True,17.928152876927193,0.8742857291341661,lost contact
+18032,44,False,False,False,False,True,26.209150318623735,0.8351864922570768,lost contact
+18040,42,True,False,,,,,,
+18040,43,False,False,False,True,False,5.232618662389347,1.5705597180946917,incorrect approach
+18040,44,True,False,,,,,,
+18048,42,True,True,,,,,,
+18048,43,False,False,False,False,True,6.688582406312328,0.6984241300300373,lost contact
+18048,44,False,False,False,False,True,2.4909037684732453,0.7494236709328441,lost contact
+18056,42,False,False,False,False,True,48.61562917041947,2.0981214972497044,lost contact
+18056,43,False,True,False,True,False,2.7236950580405512,1.4110048397363846,perception-sensitive
+18056,44,True,True,,,,,,
+18064,42,False,True,False,False,False,3.5963441585870974,1.7289624074820131,perception-sensitive
+18064,43,True,True,,,,,,
+18064,44,False,False,False,False,True,3.262172204639323,1.1684396611836165,lost contact
+18072,42,True,True,,,,,,
+18072,43,True,True,,,,,,
+18072,44,True,True,,,,,,
+18080,42,True,True,,,,,,
+18080,43,False,True,True,False,True,8.050873927354937,1.6508436975599419,perception-sensitive
+18080,44,True,True,,,,,,
+18088,42,True,False,,,,,,
+18088,43,False,True,False,False,True,6.790916619154209,1.0067256648872929,perception-sensitive
+18088,44,False,False,False,False,True,6.447033632319282,1.082680497523758,lost contact
+18096,42,True,True,,,,,,
+18096,43,False,False,False,False,False,5.163007502180807,0.9920666646889413,ineffective correction
+18096,44,False,False,False,True,False,4.460563774882823,1.3184286368220233,incorrect approach
+18001,42,True,True,,,,,,
+18001,43,False,False,False,False,True,92.09404877966412,90.48622755401415,lost contact
+18001,44,True,True,,,,,,
+18009,42,True,True,,,,,,
+18009,43,False,False,False,False,True,10.592543819216566,1.0589769781933103,lost contact
+18009,44,False,False,False,False,True,8.777672716471375,1.275843363775103,lost contact
+18017,42,False,True,False,False,False,7.5789363906200355,1.6279935851865168,perception-sensitive
+18017,43,False,False,True,True,False,6.6811683788309235,0.8349512311073821,insufficient time
+18017,44,True,True,,,,,,
+18025,42,True,False,,,,,,
+18025,43,False,True,False,False,False,3.6236754610582205,1.1417711063056561,perception-sensitive
+18025,44,True,True,,,,,,
+18033,42,False,False,False,False,False,13.210361336030267,1.2369266825155614,ineffective correction
+18033,43,False,False,False,False,True,13.654957075166429,1.162513029481084,lost contact
+18033,44,False,False,False,True,False,16.92789780992738,1.2490577519973747,incorrect approach
+18041,42,False,False,False,False,False,9.592282914326804,1.6846938374523415,ineffective correction
+18041,43,True,True,,,,,,
+18041,44,True,True,,,,,,
+18049,42,False,False,False,False,False,37.38699774730478,12.344041603380301,ineffective correction
+18049,43,False,True,False,False,True,78.82124294777627,1.3128669302664502,perception-sensitive
+18049,44,False,False,False,False,False,60.50854753851983,11.033121238513974,ineffective correction
+18057,42,True,True,,,,,,
+18057,43,False,False,False,False,True,3.803439348155025,1.705251097564184,lost contact
+18057,44,True,True,,,,,,
+18065,42,True,True,,,,,,
+18065,43,True,True,,,,,,
+18065,44,False,True,False,False,False,12.203112323539301,1.090772628527358,perception-sensitive
+18073,42,True,False,,,,,,
+18073,43,False,True,False,False,True,5.963003255906295,1.7216766143755873,perception-sensitive
+18073,44,True,True,,,,,,
+18081,42,False,False,False,False,False,46.69612594085019,2.0153719426664933,ineffective correction
+18081,43,False,False,False,True,False,89.53387040771707,2.2343322402047656,incorrect approach
+18081,44,False,False,False,True,False,39.878284962665546,8.052853379124505,incorrect approach
+18089,42,True,False,,,,,,
+18089,43,False,True,False,False,False,11.730352553750434,0.8717981584252423,perception-sensitive
+18089,44,True,True,,,,,,
+18097,42,True,True,,,,,,
+18097,43,True,False,,,,,,
+18097,44,False,True,False,False,False,14.011251433592625,1.7987205418900092,perception-sensitive
+18002,42,False,False,False,True,False,2.792733388714683,1.0634774258919384,incorrect approach
+18002,43,False,False,False,False,False,13.055671464393455,2.0057252621379567,ineffective correction
+18002,44,False,False,False,True,False,2.9777154691756156,1.351541844779606,incorrect approach
+18010,42,False,False,False,False,True,6.932440163351437,1.4079052798588805,lost contact
+18010,43,False,False,False,True,False,7.2869885571950475,1.5131565138972332,incorrect approach
+18010,44,True,True,,,,,,
+18018,42,False,False,False,True,False,2.859778621558495,1.2147967645191584,incorrect approach
+18018,43,False,False,False,True,False,49.66086293078939,0.982237841770651,incorrect approach
+18018,44,True,False,,,,,,
+18026,42,False,False,False,False,True,96.03690981868054,90.15263184456381,lost contact
+18026,43,False,False,False,False,False,50.35807052136502,2.6428015030963596,ineffective correction
+18026,44,False,False,False,False,True,86.44877059459024,13.746360236377523,lost contact
+18034,42,True,True,,,,,,
+18034,43,True,True,,,,,,
+18034,44,True,True,,,,,,
+18042,42,True,True,,,,,,
+18042,43,False,False,False,True,False,3.065159658985481,1.161134145350225,incorrect approach
+18042,44,True,False,,,,,,
+18050,42,False,False,False,False,False,13.194541406229007,1.5441833016931485,ineffective correction
+18050,43,False,False,False,False,False,9.209382951992023,1.1962725175779876,ineffective correction
+18050,44,False,False,False,True,False,10.890409019294244,1.6540743469256705,incorrect approach
+18058,42,False,False,False,True,False,30.477648788968963,12.145776038649784,incorrect approach
+18058,43,False,False,False,False,True,56.304681377766606,22.993870063053468,lost contact
+18058,44,False,True,False,False,False,9.68384853327119,4.6092561693055725,perception-sensitive
+18066,42,False,True,False,True,False,5.086525086467165,1.1550436698886273,perception-sensitive
+18066,43,False,False,False,True,False,13.874710322532872,2.52100660638797,incorrect approach
+18066,44,False,True,False,False,True,4.604028549200683,1.5270799148098981,perception-sensitive
+18074,42,False,False,False,True,False,3.569899536359793,1.1786454006412677,incorrect approach
+18074,43,False,False,False,False,False,7.088075707673131,1.4038686859422103,ineffective correction
+18074,44,True,False,,,,,,
+18082,42,False,False,False,False,True,395.2830687404337,218.65502502910982,lost contact
+18082,43,False,False,False,False,True,94.89622138898508,17.112002497187436,lost contact
+18082,44,False,False,False,False,True,329.33567251738424,181.94174785523586,lost contact
+18090,42,False,False,False,False,True,6.116930300111745,1.8434532636930194,lost contact
+18090,43,False,False,False,True,False,2.2551993562943746,0.8515782367228749,incorrect approach
+18090,44,False,False,False,False,True,3.9709599558106707,1.0583823077336838,lost contact
+18098,42,True,True,,,,,,
+18098,43,False,False,False,False,True,3.485984094311052,1.3402605512261458,lost contact
+18098,44,True,True,,,,,,
+18003,42,False,False,False,False,True,4.519976398072622,1.049191588827696,lost contact
+18003,43,False,False,False,False,False,6.746576099998651,1.1982527745692124,ineffective correction
+18003,44,False,False,False,False,False,3.714545609108298,1.086979268096671,ineffective correction
+18011,42,True,True,,,,,,
+18011,43,False,True,False,True,False,35.53142549711967,13.22574917364637,perception-sensitive
+18011,44,True,True,,,,,,
+18019,42,True,False,,,,,,
+18019,43,False,False,False,True,False,2.295155167526736,0.9168993514728566,incorrect approach
+18019,44,False,False,False,False,True,7.029132113583542,1.4511477219125304,lost contact
+18027,42,False,False,False,False,True,4.280773218885766,0.4042583848873439,lost contact
+18027,43,True,True,,,,,,
+18027,44,False,False,False,False,False,5.038841404325726,1.1872371932713217,ineffective correction
+18035,42,False,False,False,False,False,6.477095648253141,0.9479594518295126,ineffective correction
+18035,43,False,False,False,True,False,3.056288446873439,0.8786228835300754,incorrect approach
+18035,44,True,False,,,,,,
+18043,42,False,False,False,True,False,23.276494961358075,0.7038477265631156,incorrect approach
+18043,43,False,False,False,False,True,21.775102055611832,0.8572154732102913,lost contact
+18043,44,False,False,False,True,False,16.925174259472175,2.5467174051606696,incorrect approach
+18051,42,False,True,False,False,True,9.288324753904023,0.9991307229962099,perception-sensitive
+18051,43,True,False,,,,,,
+18051,44,False,False,False,False,False,10.713629370691613,2.063273327865576,ineffective correction
+18059,42,True,True,,,,,,
+18059,43,True,False,,,,,,
+18059,44,True,True,,,,,,
+18067,42,False,False,False,False,False,15.69444776422781,1.3287109180858216,ineffective correction
+18067,43,False,False,False,False,False,7.634982299029485,2.191661869484574,ineffective correction
+18067,44,False,False,False,False,False,23.783456443286784,1.011114581540715,ineffective correction
+18075,42,True,False,,,,,,
+18075,43,True,True,,,,,,
+18075,44,False,False,False,True,False,6.129182250632943,1.1275232420240444,incorrect approach
+18083,42,False,False,False,False,True,14.88697468682575,0.7995089677692048,lost contact
+18083,43,False,False,False,True,False,5.616809384655148,1.683656114989443,incorrect approach
+18083,44,False,False,False,True,False,7.267401127007037,0.975676464288918,incorrect approach
+18091,42,True,True,,,,,,
+18091,43,False,False,True,True,False,10.796527213802522,1.1899354788808396,insufficient time
+18091,44,True,True,,,,,,
+18099,42,False,False,False,False,True,6.063130762528452,1.3568767702057598,lost contact
+18099,43,False,False,False,True,False,2.9576381995114764,1.2917492756201212,incorrect approach
+18099,44,False,False,False,False,False,111.75521917312962,1.8342416132007155,ineffective correction
+18004,42,True,True,,,,,,
+18004,43,False,False,False,False,True,2.40506596407528,1.3462156477474898,lost contact
+18004,44,True,True,,,,,,
+18012,42,False,False,False,False,False,2.588118399371669,1.462348369592184,ineffective correction
+18012,43,False,False,False,False,False,9.785647368539205,1.3768380234038955,ineffective correction
+18012,44,False,False,False,True,False,2.8453485063915602,0.8462927094389259,incorrect approach
+18020,42,True,True,,,,,,
+18020,43,False,False,False,True,False,21.497109484684795,2.502425806303404,incorrect approach
+18020,44,False,True,False,False,True,8.161533047298494,2.140661295836503,perception-sensitive
+18028,42,True,False,,,,,,
+18028,43,False,False,False,False,False,19.617047738036476,1.3074274134147477,ineffective correction
+18028,44,False,False,False,False,True,6.723131165346564,0.6316519184476453,lost contact
+18036,42,False,True,False,True,False,9.807603864439793,0.9884861053660035,perception-sensitive
+18036,43,True,False,,,,,,
+18036,44,False,True,True,True,False,5.714788036165714,0.9670090490946806,perception-sensitive
+18044,42,True,True,,,,,,
+18044,43,False,False,False,False,True,14.722610997833094,1.7646724098372533,lost contact
+18044,44,True,True,,,,,,
+18052,42,False,False,False,False,False,16.94880277651841,1.6063708272002404,ineffective correction
+18052,43,False,False,False,False,False,7.8975893562427295,1.4599644914124896,ineffective correction
+18052,44,False,False,False,False,False,9.143855974161697,1.424698588587971,ineffective correction
+18060,42,True,True,,,,,,
+18060,43,True,True,,,,,,
+18060,44,False,True,False,False,True,119.72888190178017,2.0546217880464743,perception-sensitive
+18068,42,False,False,False,False,True,197.96653362867534,158.43227855377182,lost contact
+18068,43,True,False,,,,,,
+18068,44,False,False,False,False,True,4.982573366401905,1.8506716188118855,lost contact
+18076,42,False,True,False,False,False,77.3831111442973,4.182116548882922,perception-sensitive
+18076,43,False,False,False,False,True,63.58146558777394,13.282215823437319,lost contact
+18076,44,True,True,,,,,,
+18084,42,False,True,True,False,False,23.41584480518231,1.6716929707289716,perception-sensitive
+18084,43,True,True,,,,,,
+18084,44,False,True,False,False,False,6.120209314420037,1.9219490707714515,perception-sensitive
+18092,42,False,False,False,False,False,19.241200948408213,2.4165532604174853,ineffective correction
+18092,43,False,False,False,False,False,11.42564362670825,2.5868021621071406,ineffective correction
+18092,44,False,False,False,False,False,11.228164746807625,2.4883170843453755,ineffective correction
+18005,42,True,True,,,,,,
+18005,43,False,False,False,False,False,7.837536795196971,1.3571228604019938,ineffective correction
+18005,44,True,True,,,,,,
+18013,42,True,True,,,,,,
+18013,43,False,False,False,False,True,7.100449471169659,1.1842524627056599,lost contact
+18013,44,False,False,False,True,False,3.819699355104093,1.3009706990908796,incorrect approach
+18021,42,True,True,,,,,,
+18021,43,True,True,,,,,,
+18021,44,True,True,,,,,,
+18029,42,False,False,False,False,True,3.710604979467595,0.8491713863330319,lost contact
+18029,43,False,True,False,False,False,6.676145701078489,1.3934935458447755,perception-sensitive
+18029,44,False,True,False,False,False,12.33991021018352,1.4569047662766388,perception-sensitive
+18037,42,False,False,False,False,False,12.625907538179375,1.1710064753926468,ineffective correction
+18037,43,False,False,False,False,True,9.799303654164063,0.8058693797080885,lost contact
+18037,44,False,False,False,False,True,9.189928488090517,1.0037997862217192,lost contact
+18045,42,False,False,False,False,False,9.016319023844213,1.072897284037932,ineffective correction
+18045,43,True,False,,,,,,
+18045,44,False,False,False,False,False,10.979393257530685,1.2606126728256388,ineffective correction
+18053,42,False,False,False,False,False,11.050956721184969,1.0091767474218756,ineffective correction
+18053,43,True,True,,,,,,
+18053,44,True,True,,,,,,
+18061,42,False,False,False,False,False,16.31108016309815,1.707862443941147,ineffective correction
+18061,43,False,False,False,True,False,4.552847511497572,1.9435455892513884,incorrect approach
+18061,44,False,False,False,False,False,13.995416465872088,2.200789984993083,ineffective correction
+18069,42,False,False,False,False,True,23.839833956939266,0.8310272813408703,lost contact
+18069,43,False,True,False,False,True,40.63654007499527,1.5595487783026805,perception-sensitive
+18069,44,False,False,False,False,False,44.68844742533461,1.306632285079462,ineffective correction
+18077,42,True,True,,,,,,
+18077,43,False,True,False,False,False,9.45008541369237,0.7831831093971171,perception-sensitive
+18077,44,True,True,,,,,,
+18085,42,True,True,,,,,,
+18085,43,False,False,False,False,True,10.036806798491686,1.2231218578333196,lost contact
+18085,44,True,True,,,,,,
+18093,42,False,False,True,False,False,7.270734966438237,1.6867854302396537,insufficient time
+18093,43,False,False,False,False,True,8.355444334319543,0.9104157100499146,lost contact
+18093,44,False,False,False,False,True,6.117993005441954,0.8908469342258863,lost contact
+18006,42,True,True,,,,,,
+18006,43,False,True,False,False,False,11.247472178103873,1.5425446851840592,perception-sensitive
+18006,44,False,True,False,False,False,6.787832510577999,1.2737287699116009,perception-sensitive
+18014,42,True,False,,,,,,
+18014,43,False,False,False,False,False,3.8873314403009265,1.4875283029783177,ineffective correction
+18014,44,False,False,False,True,False,4.286678340581525,1.2462323148761603,incorrect approach
+18022,42,False,False,True,False,False,47.97929732947004,2.8080926481020723,insufficient time
+18022,43,False,False,False,True,False,2.2985429997491638,1.2057684325913554,incorrect approach
+18022,44,True,True,,,,,,
+18030,42,True,True,,,,,,
+18030,43,False,False,False,True,False,7.041143652905809,0.9104572979692407,incorrect approach
+18030,44,False,False,False,True,False,4.883975131987481,0.8573971082939493,incorrect approach
+18038,42,True,True,,,,,,
+18038,43,False,False,False,False,False,32.73998019297937,2.3906826715349148,ineffective correction
+18038,44,False,False,False,True,False,2.7251361642623175,0.9390731831779032,incorrect approach
+18046,42,True,True,,,,,,
+18046,43,True,True,,,,,,
+18046,44,True,True,,,,,,
+18054,42,False,False,True,True,False,21.90477381552229,1.8842354056797441,insufficient time
+18054,43,True,False,,,,,,
+18054,44,False,False,False,False,False,29.390125730131142,1.364667215290968,ineffective correction
+18062,42,False,False,False,False,True,3.584400433300932,1.237581479142571,lost contact
+18062,43,False,False,False,True,False,4.148118329409264,1.8320241597299503,incorrect approach
+18062,44,False,False,False,False,False,7.879966419036669,1.5701679828242647,ineffective correction
+18070,42,False,True,False,False,False,10.697464357366359,1.2500042266697533,perception-sensitive
+18070,43,False,False,False,False,True,12.941971327401106,0.9400088960372236,lost contact
+18070,44,False,True,False,False,True,2.117023092223931,1.0730130145443564,perception-sensitive
+18078,42,False,False,True,False,False,6.859073605390379,2.0464404823592512,insufficient time
+18078,43,False,False,False,True,False,49.81626921925626,3.367976044739993,incorrect approach
+18078,44,True,True,,,,,,
+18086,42,False,False,False,True,False,5.738459756651246,1.0872906191358478,incorrect approach
+18086,43,True,False,,,,,,
+18086,44,False,False,False,False,False,7.45377804937154,1.2921012744942426,ineffective correction
+18094,42,False,False,False,False,False,4.072014067122997,1.1299160477908434,ineffective correction
+18094,43,False,False,False,False,True,3.4547750436997973,1.3343570819090922,lost contact
+18094,44,True,True,,,,,,
+18007,42,False,False,False,True,False,82.61624510426245,48.78210133268009,incorrect approach
+18007,43,False,False,False,False,False,104.92310608006672,12.55313857152366,ineffective correction
+18007,44,False,False,False,True,False,50.21072915033391,19.944699514285077,incorrect approach
+18015,42,False,False,False,True,False,124.31710471395293,14.124796214453486,incorrect approach
+18015,43,False,False,False,False,False,57.96489610072354,0.7690817287669252,ineffective correction
+18015,44,False,False,False,False,False,59.76742706680063,2.82536162980612,ineffective correction
+18023,42,False,True,False,False,False,11.790173341833151,1.6497986691032263,perception-sensitive
+18023,43,False,False,False,True,False,6.182832162504686,2.234710715148455,incorrect approach
+18023,44,False,False,False,False,False,6.873390268656117,1.406902146561754,ineffective correction
+18031,42,False,False,False,False,True,39.58105182023959,1.6430484145838933,lost contact
+18031,43,True,True,,,,,,
+18031,44,True,True,,,,,,
+18039,42,True,False,,,,,,
+18039,43,False,False,False,False,False,6.633455890609261,2.2408656782890253,ineffective correction
+18039,44,False,False,False,False,False,35.08439542176894,1.8303584702440345,ineffective correction
+18047,42,False,False,False,False,False,4.978024940839584,1.1178363837477323,ineffective correction
+18047,43,False,False,False,False,False,6.934046379774822,1.3831246323431612,ineffective correction
+18047,44,False,False,False,False,False,5.0215739555485115,1.2845985910881934,ineffective correction
+18055,42,True,True,,,,,,
+18055,43,False,True,True,False,False,18.649895247146564,2.0774088628104455,perception-sensitive
+18055,44,False,True,False,True,False,82.79980643328885,57.97750865697511,perception-sensitive
+18063,42,False,True,False,False,True,146.41036357462278,141.2355190300269,perception-sensitive
+18063,43,False,False,False,False,True,10.946699623591222,3.137856553658448,lost contact
+18063,44,True,False,,,,,,
+18071,42,False,True,False,False,False,6.682271562153324,1.2979216779247862,perception-sensitive
+18071,43,True,True,,,,,,
+18071,44,True,True,,,,,,
+18079,42,True,True,,,,,,
+18079,43,False,False,False,True,False,3.4901117514133784,1.1001104401016035,incorrect approach
+18079,44,False,False,False,True,False,7.588043854793501,1.2614304817079738,incorrect approach
+18087,42,False,False,False,True,False,8.381840862923534,3.413523072124824,incorrect approach
+18087,43,False,False,False,True,False,6.879759231902394,3.3822835404101923,incorrect approach
+18087,44,False,False,False,True,False,5.482192315035977,2.9640749114389635,incorrect approach
+18095,42,False,False,False,False,True,14.0656598128409,1.4717460571341259,lost contact
+18095,43,True,False,,,,,,
+18095,44,False,False,False,False,False,51.6728198989474,1.7977810405077252,ineffective correction

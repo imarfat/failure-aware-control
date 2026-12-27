@@ -1,0 +1,290 @@
+{
+  "v1": {
+    "parent": {
+      "clean": {
+        "holds": 7,
+        "n": 16,
+        "alarms": 0,
+        "plans": 800,
+        "detected": 0
+      },
+      "pulse": {
+        "holds": 7,
+        "n": 16,
+        "alarms": 0,
+        "plans": 800,
+        "detected": 0
+      }
+    },
+    "world": {
+      "clean": {
+        "holds": 0,
+        "n": 16,
+        "alarms": 0,
+        "plans": 800,
+        "detected": 0
+      },
+      "pulse": {
+        "holds": 0,
+        "n": 16,
+        "alarms": 0,
+        "plans": 800,
+        "detected": 0
+      }
+    },
+    "aligned": {
+      "clean": {
+        "holds": 0,
+        "n": 16,
+        "alarms": 0,
+        "plans": 800,
+        "detected": 0
+      },
+      "pulse": {
+        "holds": 0,
+        "n": 16,
+        "alarms": 0,
+        "plans": 800,
+        "detected": 0
+      }
+    }
+  },
+  "v2": {
+    "aligned": {
+      "clean": {
+        "holds": 12,
+        "n": 16,
+        "alarms": 0,
+        "plans": 800,
+        "detected": 0
+      },
+      "pulse": {
+        "holds": 8,
+        "n": 16,
+        "alarms": 0,
+        "plans": 800,
+        "detected": 0
+      }
+    },
+    "chunk": {
+      "clean": {
+        "holds": 13,
+        "n": 16,
+        "alarms": 0,
+        "plans": 208,
+        "detected": 0
+      },
+      "pulse": {
+        "holds": 8,
+        "n": 16,
+        "alarms": 0,
+        "plans": 208,
+        "detected": 0
+      }
+    }
+  },
+  "v3": {
+    "aligned": {
+      "clean": {
+        "holds": 48,
+        "n": 48,
+        "alarms": 0,
+        "plans": 2400,
+        "detected": 0
+      },
+      "pulse": {
+        "holds": 42,
+        "n": 48,
+        "alarms": 0,
+        "plans": 2400,
+        "detected": 0
+      }
+    }
+  },
+  "memory": {
+    "history": {
+      "clean": {
+        "holds": 48,
+        "n": 48,
+        "alarms": 0,
+        "plans": 2400,
+        "detected": 0
+      },
+      "pulse": {
+        "holds": 44,
+        "n": 48,
+        "alarms": 0,
+        "plans": 2400,
+        "detected": 0
+      }
+    }
+  },
+  "cadence": {
+    "dense": {
+      "clean": {
+        "holds": 15,
+        "n": 16,
+        "alarms": 3,
+        "plans": 112,
+        "detected": 0
+      },
+      "pulse": {
+        "holds": 6,
+        "n": 16,
+        "alarms": 17,
+        "plans": 117,
+        "detected": 7
+      }
+    },
+    "two": {
+      "clean": {
+        "holds": 16,
+        "n": 16,
+        "alarms": 0,
+        "plans": 400,
+        "detected": 0
+      },
+      "pulse": {
+        "holds": 14,
+        "n": 16,
+        "alarms": 0,
+        "plans": 400,
+        "detected": 0
+      }
+    },
+    "four": {
+      "clean": {
+        "holds": 16,
+        "n": 16,
+        "alarms": 0,
+        "plans": 208,
+        "detected": 0
+      },
+      "pulse": {
+        "holds": 13,
+        "n": 16,
+        "alarms": 0,
+        "plans": 208,
+        "detected": 0
+      }
+    },
+    "eight": {
+      "clean": {
+        "holds": 12,
+        "n": 16,
+        "alarms": 0,
+        "plans": 112,
+        "detected": 0
+      },
+      "pulse": {
+        "holds": 4,
+        "n": 16,
+        "alarms": 0,
+        "plans": 112,
+        "detected": 0
+      }
+    },
+    "hdense": {
+      "clean": {
+        "holds": 12,
+        "n": 16,
+        "alarms": 1,
+        "plans": 112,
+        "detected": 0
+      },
+      "pulse": {
+        "holds": 7,
+        "n": 16,
+        "alarms": 20,
+        "plans": 120,
+        "detected": 8
+      }
+    }
+  },
+  "adaptive": {
+    "burst": {
+      "clean": {
+        "holds": 45,
+        "n": 48,
+        "alarms": 11,
+        "plans": 697,
+        "detected": 0
+      },
+      "pulse": {
+        "holds": 40,
+        "n": 48,
+        "alarms": 34,
+        "plans": 839,
+        "detected": 26
+      }
+    },
+    "four": {
+      "clean": {
+        "holds": 44,
+        "n": 48,
+        "alarms": 0,
+        "plans": 624,
+        "detected": 0
+      },
+      "pulse": {
+        "holds": 36,
+        "n": 48,
+        "alarms": 0,
+        "plans": 624,
+        "detected": 0
+      }
+    },
+    "two": {
+      "clean": {
+        "holds": 47,
+        "n": 48,
+        "alarms": 0,
+        "plans": 1200,
+        "detected": 0
+      },
+      "pulse": {
+        "holds": 45,
+        "n": 48,
+        "alarms": 0,
+        "plans": 1200,
+        "detected": 0
+      }
+    }
+  },
+  "expertfit": {
+    "aligned": {
+      "clean": {
+        "holds": 48,
+        "n": 48,
+        "alarms": 0,
+        "plans": 2400,
+        "detected": 0
+      },
+      "pulse": {
+        "holds": 44,
+        "n": 48,
+        "alarms": 0,
+        "plans": 2400,
+        "detected": 0
+      }
+    }
+  },
+  "sync": {
+    "aligned": {
+      "clean": {
+        "holds": 16,
+        "n": 16,
+        "alarms": 0,
+        "plans": 800,
+        "detected": 0
+      },
+      "pulse": {
+        "holds": 15,
+        "n": 16,
+        "alarms": 0,
+        "plans": 800,
+        "detected": 0
+      }
+    }
+  }
+}

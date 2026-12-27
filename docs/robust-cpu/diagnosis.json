@@ -1,0 +1,20 @@
+{
+  "episodes": 300,
+  "failures": 195,
+  "oracle_holds": 114,
+  "oracle_regressions": 27,
+  "categories": {
+    "incorrect approach": 47,
+    "lost contact": 51,
+    "ineffective correction": 55,
+    "perception-sensitive": 36,
+    "insufficient time": 6
+  },
+  "flags": {
+    "oracle": 36,
+    "extra": 10,
+    "no_touch": 56,
+    "lost": 62
+  },
+  "median_of_medians_mm": 1.380407194380365
+}
