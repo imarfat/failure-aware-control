@@ -1,0 +1,14 @@
+{
+  "train": {
+    "episodes": 480,
+    "failures": 366,
+    "corrected": 329,
+    "labels": 9127
+  },
+  "holdout": {
+    "episodes": 60,
+    "failures": 49,
+    "corrected": 40,
+    "labels": 1078
+  }
+}
