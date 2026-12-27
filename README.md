@@ -1,149 +1,155 @@
 # Failure-Aware WAM for Robotic Manipulation
 
-A robotic manipulation framework investigating adaptive action replanning under physical disturbances. The system combines visual state estimation, learned action chunking and action-conditioned forward dynamics to predict the physical consequences of planned movements in MuJoCo.
+**Predictive robotic control with autonomous failure detection and adaptive replanning.**
 
-The objective is to improve disturbance recovery without the computational overhead of continuous replanning.
+![Python](https://img.shields.io/badge/Python-3.12-3776AB)
+![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C)
+![MuJoCo](https://img.shields.io/badge/Simulation-MuJoCo-4285F4)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Tests](https://github.com/imarfat/failure-aware-wam/actions/workflows/test.yml/badge.svg)](https://github.com/imarfat/failure-aware-wam/actions/workflows/test.yml)
 
-[Architecture](docs/architecture.pdf) · [Mathematical formulation](docs/failure-aware-wam.tex) · [Experimental methodology](docs/experiments.md)
+[Architecture](docs/architecture.pdf) · [Technical Report](docs/failure-aware-wam.tex) · [Experiments & Reproduction](docs/experiments.md)
 
-![Robotic manipulation and scripted recovery](docs/recovery.gif)
+A lightweight robotic manipulation system that learns to execute actions, predict their physical consequences and recover from unexpected disturbances.
+
+The system autonomously controls a simulated Fetch robotic arm in MuJoCo using RGB observations, gripper coordinates and a target position. An action-conditioned world model predicts future motion, allowing the controller to detect execution failures and replace inconsistent action sequences.
+
+The adaptive controller achieves **97.3% clean manipulation success and 88.7% success under physical disturbances**, while continuous execution with extended observation history achieves **96.7% disturbed success**.
+
+| Successful adaptive recovery | Failed adaptive recovery |
+| :---: | :---: |
+| ![Successful recovery](docs/robust-cpu/pulse-gain.gif) | ![Failed recovery](docs/robust-cpu/pulse-loss.gif) |
+
+*Comparative executions of fixed-interval and adaptive replanning under lateral force disturbances.*
+
+## How it works
+
+The system integrates perception, action generation, world modelling and adaptive control into a closed-loop execution pipeline.
+
+1. **Observe:** Estimate the block position from a 64 × 64 RGB observation.
+2. **Plan:** Generate eight consecutive Cartesian control commands.
+3. **Predict:** Forecast the physical consequences of the planned actions.
+4. **Execute:** Send commands to the robot at 25 Hz.
+5. **Monitor:** Compare observed motion against predicted trajectories.
+6. **Recover:** Interrupt inconsistent action sequences, generate corrective movements and increase replanning frequency when necessary.
+
+```mermaid
+flowchart LR
+    A[Observation] --> B[Visual Encoder]
+    B --> C[Action Policy]
+    C --> D[World Model]
+    C --> E[Robot Execution]
+    E --> A
+    B --> F[Failure Detection]
+    D --> F
+    F -->|Replan| C
+    F -->|Continue| E
+```
+
+The framework supports fixed-interval action chunking, continuous replanning and prediction-driven adaptive control. Ground-truth block coordinates are reserved for training supervision and experimental evaluation.
 
 ## Architecture
 
-The system consists of three learned components:
-
-| Component | Function | Parameters |
+| Component | Description | Parameters |
 |---|---|---:|
-| Visual encoder | Block localization from RGB observations | 145,602 |
+| Visual encoder | RGB-based block localization | 145,602 |
 | Action policy | Eight-step Cartesian action prediction | 21,272 |
-| Dynamics ensemble | Action-conditioned trajectory prediction | 16,143 |
-| **Total** | | **183,017** |
+| Forward dynamics ensemble | Three action-conditioned predictors | 16,143 |
+| **Reference architecture** | | **183,017** |
 
-The Fetch robotic arm operates at 25 Hz using 64 × 64 RGB observations, gripper coordinates and a specified goal. Each action sequence spans a prediction horizon of 320 ms.
+The policy and forward dynamics models are trained separately using a shared state representation. Each predicted action sequence spans a horizon of 320 ms.
 
-The reference adaptive controller compares each camera estimate with the forecast for that step. A large prediction error, high ensemble disagreement or a stalled push can interrupt the sequence. A replacement starts from the latest observation.
+A single-model configuration reduces the parameter count to 172,255. An extended-history policy introduces five additional motion features and 640 parameters.
 
-The single-model variant uses 172,255 distinct network parameters. Dense monitoring encodes every frame. Sparse monitoring skips selected encoder calls between plan renewals.
+![Predicted and observed trajectories](docs/dynamics-cpu/trajectories.png)
 
-## Experimental results
+*Predicted and observed block trajectories under nominal execution, lateral displacement and actuation loss.*
+
+## Benchmark results
+
+Evaluation across 100 held-out simulator starts and three training seeds, using a lateral force pulse of 50 N for 40 ms. Success requires the block to remain within 30 mm of the target for the final five observations of a 50-command episode.
+
+| Controller | Clean success | Disturbed success | CPU inference |
+|---|---:|---:|---:|
+| Previous recovery policy | 54.7% | 40.0% | 21.12 ms |
+| Expert-only imitation policy | **99.7%** | 93.3% | 27.65 ms |
+| Continuous | 99.3% | 94.0% | 27.13 ms |
+| Continuous + extended history | 98.0% | **96.7%** | 28.10 ms |
+| Fixed-8 | 89.0% | 26.3% | **6.30 ms** |
+| Fixed-4 | 94.3% | 70.3% | 11.68 ms |
+| Fixed-2 | 98.7% | 90.0% | 22.34 ms |
+| Adaptive-4 | 97.3% | 88.7% | 24.21 ms |
+| Adaptive-8 | 91.0% | 42.3% | 23.17 ms |
+
+Inference times are measured per disturbed episode, excluding rendering and physics.
+
+![Manipulation success and computational cost](docs/robust-cpu/benchmark.png)
+
+### Perception and prediction
 
 | Metric | Result |
 |---|---:|
 | Median visual localization error | 1.15 mm |
-| Clean success (original GPU policy benchmark, four-step replanning) | 82.7% |
-| GPU-trained dynamics prediction error | 3.85 mm |
-| Prediction error reduction over stationary baseline | 67.9% |
-| CPU ensemble inference latency | 1.00 ms |
+| Localization within 10 mm | 99.51% |
+| Mean prediction error over steps 1–8 (clean, GPU-trained ensemble) | 3.85 mm |
+| Error reduction over stationary baseline | 67.9% |
+| CPU ensemble forecast latency | 1.00 ms |
 
-### Robust pushing under lateral force
+Goal-aligned action prediction and improved imitation training increased disturbance recovery substantially. Adaptive replanning reduced inference cost by 10.8% relative to continuous execution, although fixed two-command replanning achieved slightly higher recovery success at lower computational cost.
 
-The policy predicts commands relative to the direction from the block to the goal. Three rounds of corrective imitation combined learner rollouts with 400 clean demonstrations. The standard policy still has 21,272 parameters. A separate version adds five motion features and 640 weights.
+Full experimental methodology, ablations and confidence intervals are available in the [experiment guide](docs/experiments.md).
 
-On 100 fresh starts across three training seeds, continuous replanning achieved **99.3% clean success and 94.0% success after a 50 N, 40 ms pulse**. Training on expert rollouts alone reached 93.3% after a pulse. The results leave the contribution of learner-state corrections uncertain.
+## Getting started
 
-![Final holds and CPU inference time for nine controllers](docs/robust-cpu/benchmark.png)
-
-Adaptive execution with a four-command cap saved 10.8% of continuous inference time on disturbed trials. Replanning every two commands was faster and achieved 270 final holds against 266 for adaptive execution. The longer-history policy achieved the most disturbed holds (290/300) with continuous replanning.
-
-[Matched results](docs/experiments.md#robust-policy-results) · [Failure analysis](docs/experiments.md#iterative-imitation) · [Adaptive success](docs/robust-cpu/pulse-gain.gif) · [Adaptive failure](docs/robust-cpu/pulse-loss.gif)
-
-### Learning from failed pushes
-
-A geometric expert took over at the first plan renewal after a lateral force pulse in failed policy rollouts. It recovered 329 of 366 training failures. Fine-tuning used the resulting 9,127 corrective labels alongside the original demonstrations.
-
-With dense monitoring and one forward model, final success after a pulse rose from **20.3% to 27.7%**. An equal number of updates on the original data alone reached 21.3%. Clean success fell from 64.3% to 59.3%. Continuous replanning with the recovery policy achieved the highest post-pulse success (35.0%) at a similar inference cost.
-
-The simulator applied 50 N for 40 ms and resolved contact throughout. All 4,200 trials were retained. The earlier displacement benchmarks below moved the block directly and used a different set of resets.
-
-[Matched results](docs/experiments.md#force-pulse-results) · [Training curves](docs/recovery-cpu/curves.png) · [Successful correction](docs/recovery-cpu/pulse-gain.gif) · [Regression](docs/recovery-cpu/pulse-loss.gif)
-
-### Sparse residual monitoring
-
-The controller forecasts eight steps with one model and checks the predicted block position against camera estimates after commands 2, 4 and 6. On 129 matched shifts, the controller achieved 8 final holds against 26 for continuous replanning. Serial replay measured 27.8% less CPU inference time per shifted episode. Four-command replanning was faster and achieved 17 final holds.
-
-![Clean success, displacement recovery and CPU inference cost](docs/efficient-cpu/benchmark.png)
-
-With dense checks, replacing the ensemble with one model preserved the observed total of 13 shifted final holds. Keeping the ensemble and reducing check frequency lowered that count to 7. These comparisons use a fresh set of starts, separate from the original adaptive benchmark.
-
-[Experiment and paired intervals](docs/experiments.md#efficiency-comparison) · [Successful recovery](docs/efficient-cpu/shift-success.gif) · [Failed recovery](docs/efficient-cpu/shift-failure.gif)
-
-### Reference adaptive controller
-
-The original CPU benchmark used frozen policies from three training seeds. After a 40 mm shift, adaptive replanning achieved a final hold in **23 of 123 matched trials**. Replanning every two commands achieved 24 and executing all eight achieved 9. The adaptive controller detected 78 shifts within four observations.
-
-No adaptive threshold met the validation budget of 35.57 ms per episode. The comparison uses a diagnostic threshold chosen before testing. On matched batch-one replays, the CPU was faster than the RTX 3060 Laptop GPU in all 40 comparisons. After a shift, adaptive inference averaged **27.70 ms per episode on CPU and 100.04 ms on CUDA**. Neither device exceeded the 40 ms inference deadline on any individual tick.
-
-| Adaptive recovery | Unsuccessful interruption |
-| --- | --- |
-| ![Adaptive recovery compared with fixed eight-command execution](docs/adaptive-cpu/shift-success.gif) | ![Early interruption that fails to recover the block](docs/adaptive-cpu/shift-failure.gif) |
-
-[Matched benchmark](docs/adaptive-cpu/benchmark.png) · [Detection and ablations](docs/experiments.md#adaptive-control-results) · [Full metrics](docs/adaptive-cpu/results.json) · [CPU and GPU latency](docs/adaptive-cpu/paired-latency.png)
-
-### Forward dynamics
-
-![Predicted and measured trajectories under physical disturbances](docs/dynamics-cpu/trajectories.png)
-
-The dynamics ensemble predicts block and gripper motion over eight consecutive commands. Unexpected physical disturbances produce discrepancies between predicted and observed trajectories.
-
-| Condition | Endpoint error | Stationary baseline |
-|---|---:|---:|
-| Clean | 6.13 mm | 20.97 mm |
-| During contact (contact-containing plans) | 9.02 mm | 45.16 mm |
-| Lateral displacement | 61.30 mm | 62.24 mm |
-| Actuation loss | 33.16 mm | 43.05 mm |
-
-These endpoint measurements use the CPU reference ensemble.
-
-[Prediction accuracy](docs/dynamics-cpu/accuracy.png) · [Ensemble disagreement](docs/dynamics-cpu/disagreement.png) · [Benchmark metrics](docs/dynamics-cpu/results.json)
-
-## Limitations
-
-Visual occlusion substantially degrades localization accuracy. Ensemble disagreement provides information about forecast difficulty but cannot independently detect unexpected disturbances or shared perception errors.
-
-The experiments cover simulated planar pushing. The stall rule contributed to 263 of 273 clean interruptions. Removing it reduced the clean interruption rate from 12.15% to 0.43% of plans. The earlier translation benchmarks exclude physically invalid shifts. In the force benchmark, the same impulse can produce different travel distances depending on contact.
-
-## Reproduction
-
-Experiments use Python 3.12, PyTorch, Gymnasium-Robotics and MuJoCo. GPU benchmarks were conducted on an NVIDIA RTX 3060 Laptop GPU.
-
-With a CUDA-enabled PyTorch environment at `.venv`:
+Requires Python 3.12, PyTorch, MuJoCo and Gymnasium-Robotics.
 
 ```bash
+git clone https://github.com/imarfat/failure-aware-wam.git
+cd failure-aware-wam
+
+python3.12 -m venv .venv
 source .venv/bin/activate
+```
+
+Install a compatible CUDA-enabled PyTorch distribution, followed by the project dependencies.
+
+```bash
 python -m pip install -e '.[test]'
 
-export MUJOCO_GL=egl LIBGL_ALWAYS_SOFTWARE=1
+export MUJOCO_GL=egl
+export LIBGL_ALWAYS_SOFTWARE=1
 
 python -m pytest -q
+```
 
+### Training
+
+Generate demonstrations and train the visual encoder, action policies and forward dynamics models.
+
+```bash
 bash scripts/encoder.sh all
 bash scripts/policy.sh all
 bash scripts/dynamics.sh all
 ```
 
-The CPU forward dynamics reference can be reproduced with:
-
-```bash
-bash scripts/dynamics.sh all cpu-reference
-```
-
-The full adaptive benchmark uses the GPU-trained checkpoints on the CPU. The second command replays the same observations on CPU and CUDA for a deployment timing comparison.
+### Reference adaptive controller
 
 ```bash
 bash scripts/adaptive.sh all cpu full
-bash scripts/adaptive.sh compare cpu full
 ```
 
-Detailed configurations, training procedures and evaluation protocols are available in the [experiment guide](docs/experiments.md).
+### Robust policy benchmark
 
-The sparse monitoring experiment uses the same checkpoints. The pilot has separate calibration and validation resets. The full comparison uses fresh resets for [validation and testing](docs/experiments.md#sparse-residual-monitoring).
+The [reproduction guide](docs/experiments.md#iterative-imitation) covers corrective demonstration collection, iterative policy training, temporal representations and matched evaluation of the final controllers.
 
-```bash
-bash scripts/efficient.sh pilot
-bash scripts/efficient.sh validate
-bash scripts/efficient.sh trials
-bash scripts/efficient.sh report
-```
+## Limitations
 
+- Evaluation is restricted to simulated planar pushing.
+- Visual occlusion can degrade state estimation.
+- Forward models can inherit shared perception errors.
+- The independent benefit of iterative corrective imitation over expert-only training remains statistically uncertain.
+- Adaptive replanning has not demonstrated superiority over fixed-interval execution at comparable computational cost.
 
-The [recovery training guide](docs/experiments.md#recovery-aware-policy-training) covers corrective demonstration collection, matched fine-tuning, pilot validation and the force benchmark. The [iterative imitation experiments](docs/experiments.md#iterative-imitation) use those checkpoints and archived traces for diagnosis, retraining and comparison on fresh resets.
+## License
+
+This project is released under the [MIT License](LICENSE).
