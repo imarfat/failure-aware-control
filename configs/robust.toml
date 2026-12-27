@@ -1,0 +1,8 @@
+# The diagnostic split reuses the recorded force benchmark. No diagnostic data enter training.
+source = "runs/recovery-cpu"
+rounds = 3
+episodes_per_round = 192
+train_start = 20000
+validation = {start=21000, count=16}
+test = {start=22000, count=100}
+seeds = [42,43,44]
