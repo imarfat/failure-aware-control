@@ -1,12 +1,65 @@
-# Documentation and experimental reporting
+# Contributing
 
-Document a change alongside the implementation it describes. Keep the [README](README.md) focused on system behaviour, principal results, limitations and the shortest reproducible workflow. Record experiment settings, commands and output formats in the [experiment guide](docs/experiments.md). Keep the [technical report](docs/failure-aware-wam.tex) consistent with the implemented equations, units and evaluation protocols.
+Contributions to improve the framework, experimental methodology, documentation and reproducibility are welcome.
 
-- Describe the system in objective technical language. Omit development conversations, administrative decisions and task history from documentation, figures, configuration files and code comments.
-- Distinguish implemented behaviour, measured results, illustrative calculations and proposed extensions. State whether predictions affect control or are evaluated offline.
-- Report the data split, seeds, sample counts, exclusions, baseline and metric definition with each comparison. Identify the source of ground truth and distinguish encoder residuals from physical errors.
-- Specify the device and measurement scope for timing and memory figures. Keep CPU and GPU results separate.
-- Preserve recorded outcomes, including failures, alongside the analysis. Keep raw runs and model weights outside version control. Publish selected summaries, plots and replays with the commands needed to reproduce them.
-- Use comments to explain assumptions, coordinate conventions and non-obvious implementation choices. Document configuration units and constraints where they are defined.
+## Development setup
 
-Check links, figure captions and numerical claims against the recorded outputs. Run `python -m pytest -q` for changes to source files. Build the report from the repository root with `latexmk -pdf -cd docs/failure-aware-wam.tex` or run `pdflatex` twice from `docs/`.
+Fork the repository and clone it locally. Follow the environment setup instructions in the [README](README.md) before installing the development dependencies.
+
+```bash
+python -m pip install -e '.[test]'
+```
+
+Run the test suite before submitting changes:
+
+```bash
+python -m pytest -q
+```
+
+## Contribution guidelines
+
+- Keep changes focused and maintainable.
+- Follow the existing code style and architecture.
+- Include tests for new functionality and bug fixes.
+- Document assumptions, coordinate conventions and configuration parameters.
+- Update relevant documentation alongside implementation changes.
+- Avoid committing generated datasets, model checkpoints and raw experiment outputs.
+
+## Experimental standards
+
+Experimental contributions should be reproducible and supported by recorded evidence.
+
+- Report dataset partitions, random seeds, sample counts, baselines and evaluation metrics.
+- Use separate training, calibration, validation and test datasets where applicable.
+- Distinguish physical prediction errors from observation residuals.
+- Specify hardware, execution device and measurement scope when reporting computational performance.
+- Preserve existing benchmarks and report unsuccessful outcomes alongside improvements.
+- Provide configurations and commands required to reproduce published results.
+
+Detailed experimental procedures belong in the [experiment guide](docs/experiments.md).
+
+## Documentation
+
+Keep the [README](README.md) focused on system functionality, principal results and usage.
+
+The [technical report](docs/failure-aware-wam.tex) should remain consistent with the implemented mathematical formulation and evaluation protocols.
+
+Build the report using:
+
+```bash
+latexmk -pdf -cd docs/failure-aware-wam.tex
+```
+
+Verify numerical claims, figures and documentation links before submitting changes.
+
+## Issues and pull requests
+
+When reporting an issue, include the environment configuration, reproduction steps and relevant error output.
+
+Pull requests should describe the motivation, implementation changes, testing performed and any measured impact on existing functionality.
+
+For substantial architectural changes, open an issue before beginning implementation.
+
+## License
+
+Contributions are subject to the project's [MIT License](LICENSE).
