@@ -67,21 +67,41 @@ A single-model configuration reduces the parameter count to 172,255. An extended
 
 ## Benchmark results
 
-Evaluation across 100 held-out simulator starts and three training seeds, using a lateral force pulse of 50 N for 40 ms. Success requires the block to remain within 30 mm of the target for the final five observations of a 50-command episode.
+Evaluation across 100 held-out simulator starts and three training seeds, using a lateral force pulse of 50 N for 40 ms. 
+
+Success requires the block to remain within 30 mm of the target for the final five observations of a 50-command episode.
+
+### Policy training
+
+Three imitation learning approaches are compared under identical evaluation conditions.
+
+- **Initial corrective imitation:** A behavioural cloning policy fine-tuned using expert corrections collected from failed manipulation attempts.
+- **Expert-only imitation:** A goal-aligned policy trained exclusively on expert demonstrations, including responses to physical disturbances.
+- **Iterative corrective imitation:** A goal-aligned policy trained through three rounds of expert supervision on states encountered during its own execution, while retaining clean demonstrations.
+
+An extended-history variant incorporates additional motion information from previous observations to investigate whether temporal context improves recovery.
+
+### Execution strategies
+
+- **Continuous:** Generate a new action sequence after every command.
+- **Fixed-N:** Execute N commands before generating a new sequence.
+- **Adaptive-N:** Execute up to N commands, interrupting the sequence when the observed block position deviates sufficiently from the predicted trajectory.
+
+The fixed-interval and adaptive controllers share the same trained iterative imitation policy, isolating the effect of the replanning strategy.
 
 | Controller | Clean success | Disturbed success | CPU inference |
 |---|---:|---:|---:|
-| Previous recovery policy | 54.7% | 40.0% | 21.12 ms |
-| Expert-only imitation policy | **99.7%** | 93.3% | 27.65 ms |
-| Continuous | 99.3% | 94.0% | 27.13 ms |
-| Continuous + extended history | 98.0% | **96.7%** | 28.10 ms |
+| Initial corrective imitation | 54.7% | 40.0% | 21.12 ms |
+| Expert-only imitation | **99.7%** | 93.3% | 27.65 ms |
+| Iterative imitation, continuous | 99.3% | 94.0% | 27.13 ms |
+| Iterative imitation, extended history | 98.0% | **96.7%** | 28.10 ms |
 | Fixed-8 | 89.0% | 26.3% | **6.30 ms** |
 | Fixed-4 | 94.3% | 70.3% | 11.68 ms |
 | Fixed-2 | 98.7% | 90.0% | 22.34 ms |
-| Adaptive-4 | 97.3% | 88.7% | 24.21 ms |
 | Adaptive-8 | 91.0% | 42.3% | 23.17 ms |
+| Adaptive-4 | 97.3% | 88.7% | 24.21 ms |
 
-Inference times are measured per disturbed episode, excluding rendering and physics.
+The first four configurations use continuous replanning. Inference times are measured per disturbed episode, excluding rendering and physics.
 
 ![Manipulation success and computational cost](docs/robust-cpu/benchmark.png)
 
