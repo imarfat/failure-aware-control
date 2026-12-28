@@ -12,7 +12,7 @@
 
 A lightweight World-Action Model (WAM)-inspired framework for simulated robotic manipulation in MuJoCo. It combines visual perception, imitation learning and action-conditioned motion prediction to detect execution inconsistencies and adapt replanning frequency.
 
-The primary controller, **Sparse Adaptive-4**, achieves **92.0% manipulation success under physical disturbances** across two held-out evaluations. In the independent replication, it achieves 95.0% clean success while using approximately **8% less CPU inference time than Fixed-2 and 27% less than continuous replanning**.
+The primary controller, **Sparse Adaptive-4**, achieves **92.0% manipulation success under physical disturbances** across two held-out evaluations of 300 trials each. In the independent replication, it achieves 95.0% clean (undisturbed) success while using approximately **8% less CPU inference time than Fixed-2** and **27% less than continuous replanning**.
 
 | Successful adaptive execution | Failed adaptive execution |
 | :---: | :---: |
