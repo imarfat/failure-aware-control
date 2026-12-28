@@ -14,15 +14,15 @@ A lightweight robotic manipulation framework integrating visual perception, imit
 
 The system autonomously controls a simulated Fetch robotic arm in MuJoCo using RGB observations, gripper coordinates and a target position. A learned forward model predicts the consequences of planned actions, enabling the controller to identify inconsistencies during execution and dynamically adjust its replanning frequency.
 
-The framework follows a modular World-Action Model (WAM) approach, combining a separately trained action policy and forward dynamics model through a shared state representation.
+The framework uses a World-Action Model (WAM)-inspired architecture, combining a separately trained action policy and forward dynamics model through a shared state representation. Its primary controller, **Sparse Adaptive-4**, monitors predicted motion at selected control ticks and replans when execution deviates from expectations.
 
-Sparse Adaptive-4 achieved **95.0% clean manipulation success and 92.0% success under physical disturbances** in an independent repeat. In the original benchmark, Adaptive-4 achieved **88.7% disturbed success** and continuous replanning with extended observation history achieved **96.7%**.
+Sparse Adaptive-4 achieved **92.0% disturbed manipulation success in two held-out evaluations**. In the independent replication, it achieved 95.0% clean success while using approximately **8% less CPU inference time than Fixed-2 and 27% less than continuous replanning**. The success differences against these baselines remain statistically inconclusive.
 
 | Successful adaptive execution | Failed adaptive execution |
 | :---: | :---: |
-| ![Successful adaptive execution](docs/robust-cpu/pulse-gain.gif) | ![Failed adaptive execution](docs/robust-cpu/pulse-loss.gif) |
+| ![Successful adaptive execution](docs/sparse-adaptive-4/pulse-gain.gif) | ![Failed adaptive execution](docs/sparse-adaptive-4/pulse-loss.gif) |
 
-*Selected comparative replays of Fixed-2 and Adaptive-4 under lateral force disturbances, illustrating both successful and unsuccessful adaptive responses. Both use reset 22003 with different policy training seeds.*
+*Selected replays from the independent replication compare Fixed-2 (left) with Sparse Adaptive-4 (right) under a 50 N lateral pulse. Sparse Adaptive-4 succeeded on reset 26003 (policy seed 43) and failed on reset 26007 (policy seed 42).*
 
 ## Features
 
@@ -62,11 +62,11 @@ flowchart LR
 | Visual encoder | RGB-based block localization | 145,602 |
 | Action policy | Eight-step Cartesian action prediction | 21,272 |
 | Forward dynamics model | Action-conditioned recursive prediction | 5,381 |
-| **Adaptive-4 architecture** | | **172,255** |
+| **Sparse Adaptive-4 architecture** | | **172,255** |
 
 The original three-model ensemble configuration contains 183,017 parameters. The extended-history action policy introduces five additional motion features and 640 parameters.
 
-### Adaptive execution
+### Sparse adaptive execution
 
 1. **Observe:** Estimate the block position from a fixed overhead 64 × 64 RGB image and combine it with gripper coordinates and recent motion.
 2. **Plan:** Generate eight consecutive Cartesian commands in a goal-aligned coordinate frame.
@@ -75,7 +75,7 @@ The original three-model ensemble configuration contains 183,017 parameters. The
 5. **Monitor:** Compare observed and predicted block positions after commands one and three of the plan.
 6. **Replan:** Renew the plan after four commands or interrupt earlier when the prediction residual exceeds a calibrated threshold.
 
-Following an alarm, the controller temporarily switches to continuous replanning for eight control ticks before resuming predictive monitoring.
+Following an alarm, the controller temporarily switches to continuous replanning for eight control ticks, including the alarm tick, before resuming predictive monitoring. Sparse monitoring skips the age-two check and avoids forecasts beyond the final usable observation. Residual thresholds are calibrated on independent clean trajectories from the frozen final policies.
 
 Ground-truth block coordinates are used for expert supervision, simulator interventions and evaluation, but are not supplied to the learned controller during inference.
 
@@ -87,11 +87,32 @@ See the [architecture documentation](docs/architecture.md) for model definitions
 
 ## Benchmark results
 
-The original benchmark evaluates 100 held-out simulator starts across three policy training seeds and nine controller configurations, comprising 5,400 learned-policy episodes.
+Physical disturbances are introduced through a lateral force pulse of 50 N applied for 40 ms. Success requires the block to stay on the table throughout and remain within 30 mm of the target for the final five observations of a 50-command episode.
 
-Physical disturbances are introduced through a lateral force pulse of 50 N applied for 40 ms. Success requires the block to stay on the table and remain within 30 mm of the target for the final five observations of a 50-command episode.
+### Sparse Adaptive-4 benchmark
 
-### Policy training
+Sparse Adaptive-4 is the proposed failure-aware controller. Fixed-N and continuous replanning are comparison baselines that execute the same frozen short-history action policy without predictive monitoring. Fixed-N replans every N commands, while continuous replanning generates a new plan after every command.
+
+The following results come from the independent replication on 100 held-out resets (26000–26099) across three policy training seeds, with 300 episodes per controller and condition.
+
+| Controller | Clean success | Disturbed success | CPU inference |
+|---|---:|---:|---:|
+| **Sparse Adaptive-4 (proposed)** | **95.0%** | **92.0%** | **27.91 ms** |
+| Fixed-2 | 96.0% | 91.7% | 30.32 ms |
+| Continuous | 99.0% | 94.0% | 38.28 ms |
+| Clock-based baseline | 96.7% | 91.0% | 27.93 ms |
+
+The clock-based baseline increases replanning frequency during the known possible disturbance window without observing the disturbance. CPU inference is measured per disturbed episode; comparisons are made within the same timing run.
+
+Sparse Adaptive-4 also achieved 92.0% disturbed success in the initial held-out evaluation (resets 25000–25099), compared with 87.7% for Fixed-2 and 87.0% for the original Adaptive-4. On that partition it used 22.92 ms of inference per disturbed episode, compared with 24.79 ms for Fixed-2 and 26.59 ms for the original Adaptive-4.
+
+The computational saving over Fixed-2 replicated across both evaluations. The initial success advantage did not: the replication difference was +0.3 percentage points (paired 95% confidence interval −3.3 to +4.0). Statistical superiority or equivalence has not been established. See the [frozen-policy compute comparison](docs/experiments.md#frozen-policy-compute-comparison) for calibration, ablations and replication methodology.
+
+### Original benchmark
+
+The original benchmark evaluates 100 separate held-out simulator starts across three policy training seeds and nine controller configurations, comprising 5,400 learned-policy episodes. It establishes the policy training and dense-monitoring reference results.
+
+#### Policy training
 
 The framework implements three imitation learning configurations:
 
@@ -101,7 +122,7 @@ The framework implements three imitation learning configurations:
 
 An extended-history variant incorporates additional temporal motion features.
 
-### Controller performance
+#### Controller performance
 
 | Controller | Clean success | Disturbed success | CPU inference |
 |---|---:|---:|---:|
@@ -121,7 +142,7 @@ CPU inference times represent mean computational cost per disturbed episode, mea
 
 ![Manipulation success and computational cost](docs/robust-cpu/benchmark.png)
 
-The table, plot and demonstrations show the original benchmark. In a [separate evaluation](docs/experiments.md#frozen-policy-compute-comparison), Sparse Adaptive-4 achieved 276/300 disturbed holds on each of two new partitions. On the repeat, Fixed-2 achieved 275/300. The paired difference was +0.3 percentage points (95% interval −3.3 to +4.0).
+The table and plot show the original benchmark. The introductory demonstrations show Sparse Adaptive-4 in the independent replication. Absolute timing values across the original and later benchmarks are not directly comparable.
 
 ### Execution monitoring
 
@@ -134,6 +155,8 @@ The table, plot and demonstrations show the original benchmark. In a [separate e
 | CPU inference reduction vs. continuous | 10.8% |
 
 Detection and successful manipulation are measured separately. A successful disturbed episode does not necessarily require an alarm or adaptive intervention.
+
+In a diagnostic evaluation on identical Fixed-4 trajectories, the prediction residual distinguished disturbed from clean execution (AUROC 0.979), but was a weak predictor of eventual failure among disturbed trials (AUROC 0.550). Predictive monitoring therefore measures execution inconsistency rather than reliably forecasting task failure.
 
 ### Perception and prediction
 
@@ -226,7 +249,7 @@ bash scripts/adaptive.sh all cpu full
 
 ### Robust policy benchmark
 
-The original benchmark includes corrective demonstration collection, iterative imitation, extended-history policies and matched controller evaluation.
+The original benchmark includes corrective demonstration collection, iterative imitation, extended-history policies and matched controller evaluation. The subsequent [frozen-policy compute comparison](docs/experiments.md#frozen-policy-compute-comparison) evaluates sparse monitoring and recalibrated residual thresholds using the same trained networks.
 
 See the [reproduction workflow](docs/experiments.md#reproducing-the-optimization-experiments) for the required checkpoints, configurations and execution commands.
 
