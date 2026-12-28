@@ -3,6 +3,8 @@ import numpy as np
 
 from .disturbances import Event
 
+SPARSE_AGES = (1, 3)
+
 
 def held(blocks, goal, task):
     b = np.asarray(blocks)
@@ -74,7 +76,7 @@ def validate_trace(record, sim, *, force_n=None, expected=None, mode=None):
 def _validate_plans(record, d, n, mode, physical):
     name = d["method"]
     if mode is None:
-        mode = {"burst": "burst", "dense": "dense", "two": "2", "four": "4", "eight": "8",
+        mode = {"sparse": "sparse", "burst": "burst", "dense": "dense", "two": "2", "four": "4", "eight": "8",
                 "continuous": "1", "history": "1", "expertfit": "1", "parent": "1"}.get(name)
     if physical and mode is None:
         mode = {"Dense": "dense", "Every-4": "4", "Continuous": "1"}.get(name.partition("-")[2])
@@ -99,14 +101,22 @@ def _validate_plans(record, d, n, mode, physical):
             or alarm.dtype.kind not in "biu" or np.any(alarm < 0)
             or np.any(alarm > (1 if physical else 7))):
         raise ValueError("Invalid controller telemetry")
-    interval = 4 if mode == "burst" else 8 if mode in (None, "dense") else int(mode)
+    burst = mode in ("burst", "sparse")
+    interval = 4 if burst else 8 if mode in (None, "dense") else int(mode)
+    eligible = {"sparse": SPARSE_AGES, "burst": (1, 2, 3),
+                "dense": range(2, 8), None: range(2, 8)}.get(mode, ())
+    encoded = set()
     last = until = calls = discarded = 0
     for t, (a, fired) in enumerate(zip(age, alarm)):
         renewal = t <= until or t-last == interval
-        if a != t-last or (fired and (renewal or a < (1 if mode == "burst" else 2)
-                                     or mode not in (None, "burst", "dense"))):
+        if a != t-last or (fired and (renewal or a not in eligible)):
             raise ValueError("Invalid age or alarm")
-        if fired and mode == "burst":
+        if mode == "sparse":
+            if renewal or a in SPARSE_AGES:
+                encoded.add(t)
+            if (renewal or fired) and t:
+                encoded.add(t-1)
+        if fired and burst:
             until = t+8
         if renewal or fired:
             calls += 1
@@ -117,6 +127,8 @@ def _validate_plans(record, d, n, mode, physical):
         raise ValueError("Plan count or discarded commands disagree with telemetry")
     if physical:
         encodes = n if mode in ("dense", "burst", "1") else 2*calls-1
+        if mode == "sparse":
+            encodes = len(encoded)
         if d["encodes"] != encodes:
             raise ValueError("Incorrect encoding count")
     else:

@@ -1,4 +1,5 @@
 import csv
+import json
 from pathlib import Path
 import tomllib
 
@@ -12,6 +13,11 @@ from wam.expert import Expert
 from wam.robust_diagnosis import classify, held
 from wam.robust_policy import Chunk, encode, frame, project
 from wam.robust_trials import Control
+from wam import robust_trials
+from wam.config import load
+from wam.experiment import freeze_inputs
+from wam.policy import fingerprint
+from wam.traces import validate_trace
 from wam.train_robust import examples
 
 
@@ -128,6 +134,173 @@ def test_burst_duration_forecasts_and_lazy_fixed_observations():
         act(fixed, t, t)
     assert fixed.calls == 3 and fixed.encodes == 5
     assert fixed.policy.calls[-1][1][0].item() == pytest.approx(7/255)
+
+
+def sparse(model=stationary, horizon=50):
+    return Control(encoder, Stub(), 4, model, [.01, .02, .03], burst=8,
+                   sparse=True, horizon=horizon)
+
+
+def test_sparse_skips_age_two_and_uses_age_three_forecast_and_limit():
+    def moving(z, plan):
+        prediction = stationary(z, plan).clone()
+        prediction[0, :, 0] = torch.tensor([0., .5, .25])
+        return prediction
+
+    ctl = sparse(moving)
+    for t, pixel in enumerate([0, 0, 255]):
+        act(ctl, t, pixel)
+    assert ctl.encodes == 2 and ctl.calls == 1
+    # 70/255 differs from the third prediction by 24.5 mm, below 30 mm.
+    act(ctl, 3, 70)
+    assert ctl.encodes == 3 and not any(ctl.alarms)
+    act(ctl, 4, 71)
+    assert ctl.encodes == 4 and ctl.calls == 2
+    assert ctl.policy.calls[-1][1][0].item() == pytest.approx(70/255)
+
+
+def test_sparse_consumes_queued_commands_until_expiry_or_alarm():
+    class Numbered(Stub):
+        def plan(self, q, prev, past, goal):
+            super().plan(q, prev, past, goal)
+            return (torch.arange(8)[:, None].expand(8, 3) + 10*len(self.calls)) / 100
+
+    ctl = sparse()
+    ctl.policy = Numbered()
+    commands = [act(ctl, t, pixel)[0] for t, pixel in enumerate([0, 0, 255, 0, 0, 255, 255])]
+    np.testing.assert_allclose(commands, [.10, .11, .12, .13, .20, .30, .40])
+
+
+def test_sparse_alarm_recovers_skipped_history_and_resumes_after_eight_commands():
+    spans = []
+
+    def predict(z, plan):
+        spans.append(plan.shape[1])
+        return stationary(z, plan)
+
+    ctl = sparse(predict)
+    for t, pixel in enumerate([0, 0, 127, 255]):
+        act(ctl, t, pixel)
+    assert ctl.alarms == [False, False, False, True]
+    assert ctl.encodes == 4 and ctl.discarded == 5
+    assert ctl.policy.calls[-1][1][0].item() == pytest.approx(127/255)
+    for t in range(4, 11):
+        act(ctl, t, 255 * (t % 2))
+    assert ctl.calls == 9 and spans == [3]
+    act(ctl, 11, 0)
+    assert ctl.calls == 10 and spans == [3, 3]
+    act(ctl, 12, 4)  # 15.7 mm exceeds the age-one limit.
+    assert np.flatnonzero(ctl.alarms).tolist() == [3, 12]
+    assert ctl.calls == 11 and spans == [3, 3]
+    ctl.reset()
+    act(ctl, 0, 40)
+    q, prev = ctl.policy.calls[-1]
+    torch.testing.assert_close(q, prev)
+    assert ctl.calls == ctl.encodes == 1 and spans == [3, 3, 3]
+
+
+@pytest.mark.parametrize("horizon,expected", [(1, []), (2, [1]), (3, [1]), (4, [3]),
+                                               (5, [3]), (50, [3]*12+[1])])
+def test_sparse_predicts_only_through_last_reachable_check(horizon, expected):
+    spans = []
+
+    def predict(z, plan):
+        spans.append(plan.shape[1])
+        return stationary(z, plan)
+
+    ctl = sparse(predict, horizon)
+    for t in range(horizon):
+        act(ctl, t, 0)
+    assert spans == expected
+    with pytest.raises(ValueError, match="terminal"):
+        act(ctl, horizon, 0)
+
+
+def test_sparse_final_alarm_consumes_last_observation_without_new_forecast():
+    ctl = sparse(horizon=50)
+    for t in range(50):
+        act(ctl, t, 255 if t == 49 else 0)
+    assert np.flatnonzero(ctl.alarms).tolist() == [49]
+    assert ctl.calls == 14 and ctl.forecast is None
+
+
+def test_sparse_trace_rejects_skipped_alarms_and_false_encoding_counts(pulse_trace):
+    # Thirteen renewals plus twelve pairs of checks and the check at 49.
+    pulse_trace.update(method=np.asarray("sparse"), age=np.array([0]+[1,2,3,4]*12+[1]),
+                       alarm=np.zeros(50, bool), encodes=np.asarray(38),
+                       calls=np.asarray(13), discarded=np.asarray(48))
+    validate_trace(pulse_trace, load(), force_n=50.)
+    with pytest.raises(ValueError, match="encoding"):
+        validate_trace(pulse_trace | dict(encodes=np.asarray(50)), load(), force_n=50.)
+    pulse_trace["alarm"][2] = True
+    with pytest.raises(ValueError, match="age or alarm"):
+        validate_trace(pulse_trace, load(), force_n=50.)
+
+
+def test_sparse_calibration_uses_frozen_fits_and_disjoint_resets():
+    rule = read(robust_trials.SPARSE_CONFIG)
+    lock = read("docs/robust-cpu/test-lock.json")
+    assert rule["encoder_sha256"] == lock["frozen"]["runs/encoder-42/best.pt"]
+    assert rule["model_101_sha256"] == lock["frozen"]["runs/dynamics-gpu/model-101/best.pt"]
+    assert rule["calibration"] == dict(start=23000, count=48, method="clean Fixed-4",
+                                       quantile=.99, floor_mm=1)
+    assert rule["validation"] == dict(start=24000, count=24, multiplier=1.)
+    for split, first in (("sparse", 25000), ("replication", 26000)):
+        assert robust_trials.partition(lock["spec"], split) == dict(start=first, count=100)
+    for fit, entry in rule["fits"].items():
+        assert entry["policy_sha256"] == lock["hashes"][f"runs/robust-cpu/r3/aligned-{fit}.pt"]
+    expected_mm = [[8.562168683856722, 14.960862696170807, 22.45649741962552],
+                   [8.627770552411675, 16.204680781811476, 23.607639130204916],
+                   [11.084015313535911, 14.861287083476782, 22.46967889368534]]
+    assert [rule["fits"][str(f)]["limits_mm"] for f in lock["spec"]["seeds"]] == expected_mm
+
+
+def test_sparse_rejects_changed_weights_calibration_and_split(tmp_path, monkeypatch):
+    rule = read(robust_trials.SPARSE_CONFIG)
+    config = tmp_path / "sparse.json"
+    monkeypatch.setattr(robust_trials, "SPARSE_CONFIG", config)
+    policy = tmp_path / "r3/aligned-42.pt"
+    model = tmp_path / "model-101/best.pt"
+    vision = tmp_path / "encoder.pt"
+    for path in (policy, model, vision):
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(path.name)
+    rule["fits"]["42"]["policy_sha256"] = fingerprint(policy)
+    rule["encoder_sha256"] = fingerprint(vision)
+    rule["model_101_sha256"] = fingerprint(model)
+    config.write_text(json.dumps(rule))
+    policy.with_suffix(".json").write_text(json.dumps(dict(
+        variant="aligned", seed=42, iteration=3, sha256=fingerprint(policy))))
+    (tmp_path/"run.json").write_text(json.dumps(dict(encoder=str(vision), seeds=[101, 202])))
+    (tmp_path/"manifest.json").write_text("{}")
+    cfg = dict(policies=tmp_path, dynamics=tmp_path, hashes={}, rule={}, forward_seed=101, single_index=0)
+    spec = dict(source=str(tmp_path), seeds=[42], test=dict(start=22000, count=100))
+    specs = [["sparse", 3, "aligned", "sparse", [42]]]
+    limits = robust_trials.sparse_limits(cfg, policy, 42)
+    np.testing.assert_array_equal(limits, np.array(rule["fits"]["42"]["limits_mm"])/1000)
+    for path in (vision, model, policy):
+        path.write_text("changed")
+        with pytest.raises(ValueError, match="checkpoints"):
+            robust_trials.sparse_limits(cfg, policy, 42)
+        path.write_text(path.name)
+    with pytest.raises(ValueError, match="checkpoints"):
+        robust_trials.sparse_limits(cfg | dict(single_index=1), policy, 42)
+
+    def identity():
+        return robust_trials.trial_inputs(tmp_path, spec, cfg, specs, "sparse", 1)
+
+    lock = tmp_path/"settings.json"
+    saved = freeze_inputs(lock, identity())
+    assert saved["rule"] == dict(sparse=rule, monitored_ages=[1, 3])
+    assert saved["inputs"][str(config)] == fingerprint(config)
+    rule["fits"]["42"]["limits_mm"][0] += 1
+    config.write_text(json.dumps(rule))
+    with pytest.raises(ValueError, match="lock"):
+        freeze_inputs(lock, identity(), create=False)
+    rule["sparse"]["start"] = 24001
+    config.write_text(json.dumps(rule))
+    with pytest.raises(ValueError, match="Overlapping"):
+        identity()
 
 
 def test_published_results_match_paired_episodes():
