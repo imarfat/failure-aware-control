@@ -16,7 +16,7 @@
 \definecolor{Ink}{HTML}{4A4A4A}
 \definecolor{Blue}{HTML}{335A79}
 \hypersetup{colorlinks=true,linkcolor=Red,urlcolor=Red,citecolor=Red,
-  pdftitle={Failure-Aware World-Action Model for Robotic Manipulation with Adaptive Replanning}}
+  pdftitle={Visual Imitation and Predictive Replanning for Simulated Pushing}}
 \titleformat{\chapter}[hang]{\LARGE\sffamily\bfseries}
   {\textcolor{Red}{\thechapter.}}{0.6em}{}
 \titleformat{\subsection}[hang]
@@ -62,7 +62,7 @@
 \vspace*{0.25\textheight}
 {\raggedright\sffamily
 {\fontsize{31}{36}\selectfont\bfseries
- Failure-Aware World-Action Model for Robotic Manipulation with Adaptive Replanning\par}
+ Visual Imitation and Predictive Replanning for Simulated Pushing\par}
 \vspace{1em}
 {\color{Red}\rule{48mm}{0.7pt}\par}
 \vspace{0.75em}
@@ -215,6 +215,9 @@ CheckVLA & Expected execution & Interrupt an inconsistent push\\
 
 Throughout this document, \emph{world-action model} refers to the
 combination of a policy and a forward model sharing a state representation.
+WAM is project shorthand. The policy produces a single action sequence.
+The predictor monitors that sequence without searching over alternatives.
+Continuous and fixed schedules operate without a predictor.
 Separate training objectives allow the same policy to be evaluated
 under different interruption rules while its parameters remain fixed.
 
@@ -793,7 +796,9 @@ For a shift at observation \(k\), define recovery time as
  40\ms\cdot\min\{j\ge0:k+j+4\le T,\
  \max_{0\le i<5}d_{k+j+i}\le30\mm\}.
 \]
-An empty set indicates no recovery within the episode. The median
+For a missing command or force pulse, replace \(k\) by \(k+1\)
+throughout this expression. An alarm at \(k\) precedes the first affected
+observation for both interventions. An empty set indicates no recovery within the episode. The median
 recovery time is conditional on recovery. For a shift the detection window is
 \(k,\ldots,k+3\). For command loss it is \(k+1,\ldots,k+4\),
 since the missing command first affects observation \(k+1\).
@@ -801,6 +806,14 @@ The first interruption in each window defines the delay relative
 to its first observation. Misses have no finite delay. A scheduled renewal can rescue a push without detecting the
 shift. Alarm delay, missed events and false alarms during clean or
 masked observations therefore complement final success.
+
+\paragraph{Measurement correction.}
+The original adaptive and efficiency summaries started command-loss
+recovery at \(k\). Starting at \(k+1\) changes the reference adaptive
+median from \(520\ms\) to \(480\ms\) and its pre-event alarm count
+from 10 to 13. In the efficiency study the adaptive median changes from
+\(560\ms\) to \(520\ms\) and the combined median from \(460\ms\) to
+\(420\ms\). Hold and recovery counts are unchanged.
 
 \section{Paired Comparison Protocol}
 
@@ -983,6 +996,36 @@ error and the error of a stationary estimate by
 \]
 Both forecasts start with the same visual information. The stationary
 estimate therefore incurs localization error even on a motionless block.
+
+\subsection{Corrected Comparison on Identical Archived Inputs}
+
+The CPU and GPU profiles independently generated their policy rollouts.
+The clean physical paths differ by more than one micrometre in 499 of
+600 plans. They retain 86 and 83 valid shifts, respectively. Comparing
+the original means across these archives confounds trajectory and model
+differences. We evaluated both frozen ensembles on each archive with a
+single CPU thread, using identical initial states, intended commands and
+physical targets within each row. Values are clean mean errors in
+millimetres across eight ages. Differences subtract the CPU fit from the
+GPU fit.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Archive & CPU fit & GPU fit & Difference & Paired 95\% interval\\
+\midrule
+CPU rollouts & 4.315 & 4.363 & 0.048 & [0.013, 0.083]\\
+GPU rollouts & 3.800 & 3.854 & 0.053 & [0.019, 0.087]\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Each interval uses 2,000 reset-level percentile resamples with seed 42.
+The small differences favor the CPU fits on these clean paths. The
+intervals condition on the six fitted models and cannot establish a
+general effect of training hardware. The following historical tables
+describe the CPU ensemble on the CPU archive.
 
 \subsection{Error over the Prediction Horizon}
 
@@ -1559,7 +1602,11 @@ expressed in this frame. The approach point is \(70\mm\) behind
 the block. The eight action targets use the frame at the start of
 the plan. The inverse mapping rotates the predicted planar commands
 back into table coordinates. Action components are clipped to
-\([-1,1]\) after each transformation.
+\([-1,1]\) after each transformation. This projection can lose
+magnitude. For a diagonal goal, the command \((1,1)\) returns as
+\((1/\sqrt{2},1/\sqrt{2})\) after clipping and inverse rotation.
+Clipping affects 8,002 of 249,805 valid mixed-training targets.
+The planar basis vanishes at zero estimated goal distance.
 
 The longer history adds five components of \(q_{t-1}-q_{t-4}\)
 expressed in the same frame. For negative indices \(q_t=q_0\).
@@ -1612,7 +1659,11 @@ ticks, including the alarm tick. It then resumes four-command
 execution. During continuous control no pending sequence needs
 monitoring. The controller suspends forecasting while retaining
 the current image at every tick. The detector uses the frozen
-scales of model 101 and \(\lambda=3\).
+scales of model 101 and \(\lambda=3\). The scales were calibrated
+on an earlier policy. The final adaptive controller has 172,255
+parameters. The eight-command variant begins checks at age two,
+forecasts eight steps and resumes a normal plan immediately after an
+alarm. These schedules change multiple factors together.
 
 \subsection{Matched Evaluation of the Aggregated Policies}
 
@@ -1647,7 +1698,10 @@ from single-threaded replay of the first 12 starts for all three
 fits, excluding simulation and rendering. Paired 95\% intervals
 resample whole starts 2\,000 times, preserving all three fits.
 
-Continuous execution gained 54.0 percentage points in disturbed
+The earlier and aggregated policies differ in input representation,
+training data, masks and optimization. Their contrast cannot isolate
+alignment. The one-seed round-one validation comparison yielded zero
+holds in both representations. Continuous execution gained 54.0 percentage points in disturbed
 success over the previous policy, with interval \([47.0,60.7]\).
 The difference from training on expert trajectories alone was
 \(0.7\) points, with interval \([-2.7,4.3]\). This comparison
@@ -1656,16 +1710,22 @@ Longer history changed disturbed success by \(+2.7\) points
 \([-0.3,6.0]\) and clean success by \(-1.3\) points
 \([-3.0,0.0]\).
 
-The four-command adaptive controller detected 197 pulses within
-four observations. Its mean time to the next plan, including
+The four-command adaptive controller raised an alarm within four
+observations of the pulse in 197 of 300 episodes. Of 266 final holds,
+181 had a timely alarm and 85 did not. Of those 85, 67 had no alarm
+at any time. Eleven episodes began a qualifying hold at the first
+affected observation. Temporal coincidence cannot establish that an
+alarm caused a recovery. Its mean time to the next plan, including
 scheduled renewals, was \(25.9\) ms after the first affected
 observation. The two-command schedule required \(20.4\) ms.
 Adaptive execution saved \(10.8\%\) of continuous inference time
 on disturbed trials but cost \(8.4\%\) more than the two-command
 schedule. Relative to that schedule, the difference in disturbed
 final holds was \(-1.3\) percentage points \([-6.3,3.3]\).
-The experiment therefore provides no evidence of a recovery
-advantage at comparable inference cost.
+The measured costs fall outside the \(5\%\) comparability tolerance.
+The data establish no adaptive advantage over this cheaper schedule.
+The fastest successful response and final success are distinct outcomes.
+Serial replay excludes camera acquisition and physical command dispatch.
 
 \section{Computational Requirements}
 
@@ -1700,7 +1760,8 @@ multiply--accumulate operations per plan. With batch size one,
 for one model and \(1.000\) ms for the ensemble including reduction.
 The corresponding 95th percentiles were \(0.400\) and \(1.114\) ms.
 These measurements exclude rendering, encoding, policy inference
-and simulation.
+and simulation. The historical standalone forecast timings retain only
+summary statistics. Individual samples are available only for new runs.
 
 Training time measures a different workload from online inference.
 The relevant quantity for control is the time between receiving an

@@ -4,6 +4,8 @@ This guide documents evaluation of the failure-aware robotic manipulation system
 
 The experiments use different reset partitions, fitted policies and intervention schedules. Compare methods within the same matched benchmark rather than interpreting results from different experiments as a single progression on one test set.
 
+The original JSON summaries retain historical values. See the [corrected timing rules](#metrics-and-comparison-rules) and [matched forecast results](#matched-forward-model-comparison).
+
 ## Contents
 
 | Section | Contents |
@@ -45,17 +47,17 @@ Paired differences below use 95% percentile intervals from 2,000 bootstrap sampl
 - Longer history gained 2.7 points on pulses [−0.3, 6.0] and lost 1.3 points on clean trials [−3.0, 0.0]. The phase errors and held-out results give limited evidence for adding history.
 - The four-command adaptive rule reduced CPU time relative to continuous control by 14.0% on clean episodes and 10.8% on pulses. It lost 5.3 points in pulse success [−9.7, −1.0]. Relative to fixed 2 it cost 8.4% more, with a final success difference of −1.3 points [−6.3, 3.3] and a recovery difference of −1.0 point [−6.0, 3.7]. Its 18.3-point gain over fixed 4 [12.7, 24.3] required more than twice the inference time.
 
-The four-command rule detected 197/300 pulses within four observations, with a median delay of 40 ms among detections. It raised 37 alarms in 4,131 clean plans. The eight-command rule detected 146/300 and raised 18 alarms in 2,100 clean plans. Including scheduled renewals, mean time from the first affected observation to a new plan was 25.9 ms for the four-command rule, 20.4 ms for fixed 2 and zero for continuous execution. Fixed 2 provided the strongest observed balance near the adaptive inference budget.
+The four-command rule raised alarms in the four-observation window on 197/300 pulse trials, with a median delay of 40 ms among detections. It raised 37 alarms in 4,131 clean plans. The eight-command rule had timely alarms on 146/300 and raised 18 alarms in 2,100 clean plans. Including scheduled renewals, mean time from the first affected observation to a new plan was 25.9 ms for the four-command rule, 20.4 ms for fixed 2 and zero for continuous execution. Of the 266 Adaptive-4 holds, 181 had a timely alarm and 85 did not. Of those 85, 67 had no alarm throughout. Eleven episodes began a qualifying hold at the first affected observation. A post-event hold can reflect continued success, a scheduled renewal or an alarm response. These counts cannot establish which holds an alarm caused.
 
 [Comparison plot](robust-cpu/benchmark.png) · [Paired results](robust-cpu/results.json) · [Episodes](robust-cpu/episodes.csv) · [Replay timings](robust-cpu/latency.json) · [Frozen inputs](robust-cpu/test-lock.json)
 
-The videos compare fixed 2 on the left with the four-command adaptive rule on the right. They show opposite outcomes on reset 22003 with the same pulse and different policy fits. Selection favors early alarms in trials where the two outcomes differ. These examples illustrate individual responses.
+The videos compare fixed 2 on the left with the four-command adaptive rule on the right. They show opposite outcomes on reset 22003 with the same pulse and different policy fits. Selection favors a timely alarm among discordant pairs, then the lowest reset and fit. The gain uses fit 42, where Fixed-4 also succeeds. The loss uses fit 44. Against Fixed-2 there were 24 gains and 28 losses in 300 pulse pairs. The replays render recorded commands from a different camera. The policy sees the overhead image only.
 
 [Adaptive success](robust-cpu/pulse-gain.gif) · [Adaptive failure](robust-cpu/pulse-loss.gif) · [Replay parameters](robust-cpu/examples.json)
 
 ![Clean and disturbed manipulation success and CPU inference cost across nine controllers](robust-cpu/benchmark.png)
 
-**Deployment interpretation.** The short-history goal-aligned policy under fixed two-command execution offers the strongest observed trade-off near the adaptive compute budget. Continuous execution with the extended-history policy achieves the highest disturbed final success. Adaptive execution is operational and saves inference time compared with short-history continuous execution, but does not establish a recovery advantage at comparable computational cost.
+**Cost criterion.** The report defines comparable costs as within 5%. Adaptive-4 costs 8.4% more than Fixed-2 on the serial pulse replay. These costs fall outside the tolerance. The highest observed pulse hold rate came from continuous extended-history execution without forecasting. Timings omit acquisition and physical command dispatch. The first 12 starts are a convenience sample.
 
 ## Evaluation protocol
 
@@ -73,6 +75,8 @@ The videos compare fixed 2 on the left with the four-command adaptive rule on th
 
 Episodes begin with observation 0, and action *t* produces observation *t* + 1. The learned controllers never receive true block positions, expert phase or disturbance timing. Ground truth is reserved for supervision, scripted expert execution and scoring.
 
+For loss of command *k*, scoring starts at observation *k* + 1 and alarms through *k* count as pre-event. Earlier summaries started recovery timing at *k* and omitted alarms at *k* from the pre-event total. In the reference experiment the Adaptive median changes from 520 to 480 ms and pre-event alarms from 10 to 13. In the efficiency experiment Adaptive changes from 560 to 520 ms and Combined from 460 to 420 ms. Final success and recovery counts are unchanged. Shift timing still starts at observation *k*.
+
 The principal comparisons pair reset seeds and intervention schedules across controllers. Where specified, paired confidence intervals use 2,000 bootstrap resamples of complete resets after averaging differences across the fitted policy seeds. The results characterize these fitted policies, not arbitrary future training runs. Exact seed ranges, denominators, exclusion rules and timing protocols are given with each experiment.
 
 The earlier benchmarks inject an instantaneous lateral translation. The later recovery and robust-policy experiments use a physical force pulse. These protocols should not be pooled or compared as if they were identical. Inference-only serial replay timing also differs from live validation and end-to-end simulation timing.
@@ -82,7 +86,7 @@ The earlier benchmarks inject an instantaneous lateral translation. The later re
 - [Configuration](../configs/fetch.toml) sets the horizon, goal tolerance, disturbance timing and initial training defaults.
 - [Simulator](../src/wam/simulator.py) samples feasible starts 80–180 mm from the goal and appends the closed-gripper channel to normalized xyz commands.
 - [Expert](../src/wam/expert.py) lifts, aligns 70 mm behind the block, descends and pushes. The expert can lift and realign after losing contact. An expert phase is privileged diagnostic data.
-- [Events](../src/wam/disturbances.py) use a separate deterministic random stream. The event index k is drawn from 15 through 25. Shift translates the free joint perpendicular to the initial push after k commands, before image k. Velocity is preserved. Penetrations exceeding 0.01 mm with non-table geometry flag an invalid trial. Loss replaces actions k through k+2 with zero. Occlusion blacks out one fixed 12 × 12 region centred on the block at k in frames k through k+2.
+- [Events](../src/wam/disturbances.py) use a separate deterministic random stream. The event index k is drawn from 15 through 25. Shift translates the free joint perpendicular to the initial push after k commands, before image k. Velocity is preserved. Penetrations exceeding 0.01 mm with non-table geometry flag an invalid trial. Loss replaces actions k through k+2 with zero. Occlusion blacks out a fixed 12 × 12 region in frames k through k+2. The simulator centres it on the true block position at k, so the mask location can convey position information.
 - Training variants include a smaller lateral correction (15–30 mm) and three noisy exploratory commands. Only the simulator and demonstrator may use ground truth during collection. The [encoder](../src/wam/vision.py) receives only images.
 
 ### Physical intervention
@@ -243,20 +247,20 @@ The CPU run took 8.78 s to cache features and 69.82 s to fit all three models. E
 
 [Training summaries](dynamics-cpu/training.json) · [Forecast metrics](dynamics-cpu/results.json) · [Accuracy](dynamics-cpu/accuracy.png) · [Trajectories](dynamics-cpu/trajectories.png) · [Disagreement](dynamics-cpu/disagreement.png)
 
-#### GPU-trained ensemble summary
+#### Matched forward model comparison
 
-The GPU dynamics run uses the CUDA-enabled project environment on an NVIDIA RTX 3060 Laptop GPU. These summary measurements describe the GPU-trained ensemble separately from the CPU reference above.
+**Corrected analysis.** The historical CPU and GPU runs independently generated policy rollouts. Their clean errors of 4.31 and 3.85 mm used different targets despite identical reset seeds. Physical block paths differ by more than 1 µm in 499 of 600 clean plans. The archives retain 86 and 83 valid shifts, respectively. Their separate historical errors remain valid descriptions of their own trajectories.
 
-| Metric | CPU reference | GPU-trained ensemble |
-| --- | ---: | ---: |
-| Clean mean physical block error over steps 1–8 | 4.31 mm | 3.85 mm |
-| Stationary baseline mean error | 12.55 mm | 12.01 mm |
-| Error reduction relative to stationary baseline | 65.6% | 67.9% |
-| Total training time for three models | 69.82 s | 205.08 s |
-| Mean ensemble forecast inference | 1.00 ms | 9.24 ms |
-| Peak allocated VRAM | Not applicable | 81.26 MiB |
+Both frozen ensembles were re-evaluated in float32 on one CPU thread. Each row uses the same archived initial state, intended actions and physical targets for both fits. Errors average all eight forecast ages for 600 clean plans. The difference is GPU-trained minus CPU-trained. Paired 95% percentile intervals resample all six plans together by reset, with 2,000 draws and seed 42.
 
-The prediction error is averaged across the horizon, not just the eighth-step endpoint. Forecast latency excludes perception, policy inference and simulation. The GPU run completed 30 epochs per model. The local GPU run stores its training and evaluation summaries in `runs/dynamics-gpu/training.json` and `runs/dynamics-gpu/results.json`; the figures are in the same directory. Detailed GPU per-condition results are not reproduced in this table.
+| Trajectory archive | Stationary (mm) | CPU fit (mm) | GPU fit (mm) | Difference (mm) and 95% interval |
+| --- | ---: | ---: | ---: | ---: |
+| CPU-generated | 12.553 | 4.315 | 4.363 | +0.048 [0.013, 0.083] |
+| GPU-generated | 12.013 | 3.800 | 3.854 | +0.053 [0.019, 0.087] |
+
+These small differences favor the CPU fits on clean plans. The intervals condition on the trained checkpoints. Training hardware, numerical effects and fit variation cannot be separated here. The two rows reuse starts and should not be pooled. The original GPU run took 205.08 s for three fits, reported 9.24 ms per device-resident ensemble forecast and peaked at 81.26 MiB allocated. Historical standalone latency summaries lack per-call samples. The corrected accuracy analysis did not retime either run.
+
+With the original local runs and checkpoints, use `python scripts/reanalyze.py --out runs/reanalysis` to regenerate the per-plan errors, corrected timing and alarm summaries in a new directory.
 
 ## Controller evaluation
 
@@ -281,7 +285,7 @@ The validation budget equals the mean clean inference time of continuous replann
 
 #### Scoring and ablations
 
-Invalid placements exclude the reset from every shifted comparison across controllers and policy seeds. The other conditions retain it. Final success, recovery and recovery time use the [common metric definitions](#metrics-and-comparison-rules).
+Invalid placements exclude the reset from every shifted comparison across controllers and policy seeds. This selects a controller-dependent subset. Reference Adaptive held in 23/123 matched cases and 35/142 individually valid cases removed by matching. In the efficiency benchmark Combined held in 8/129 matched and 22/136 individually valid removed cases. The unmatched groups describe sensitivity only. Pulse experiments retain every reset. The other conditions retain it. Final success, recovery and recovery time use the [common metric definitions](#metrics-and-comparison-rules).
 
 A detection is the first interruption at observations *k* through *k* + 3 for a shift or *k* + 1 through *k* + 4 for command loss. Delays start at the first affected observation. Zero delay means the same tick. The score measures temporal coincidence, including stalls. Clean false alarms count early replacements per issued plan. The mask metric counts episodes with an alarm during the three obscured frames. Leftover commands at termination do not count as discards.
 
@@ -562,7 +566,7 @@ The DAgger-style procedure collects three rounds of 192 fresh episodes each (200
 
 The scripted expert observes the learner states and supplies a label at every tick. Before takeover, only the immediate action is supervised. After takeover, all available commands up to eight enter the loss. Every round retains all previous queries and 400 successful clean demonstrations. Failed mixed rollouts also contribute expert labels. The encoder and dynamics remain frozen. No expert state or intervention metadata enter the policy.
 
-The policy uses the original two 128-unit hidden layers and eight-command horizon. The input describes the gripper and its motion relative to the estimated block-to-goal direction. The network predicts actions in that frame. Training clips projected action components to the output range. Deployment rotates predictions back to the world frame and clips normalized commands. The first round trains from scratch for 30 epochs with AdamW at 0.001. Subsequent rounds continue for 12 epochs each at 0.00045. Batch size is 256 and weight decay is 0.0001. The loss weights the first-step absolute error and the masked chunk mean equally. All policies use their final epoch.
+The policy uses the original two 128-unit hidden layers and eight-command horizon. The input describes the gripper and its motion relative to the estimated block-to-goal direction. The network predicts actions in that frame. Training clips projected action components to the output range. This loses information for diagonal actions. A world command (1, 1) aligned at 45 degrees maps back to about (0.707, 0.707). Clipping affected 8,002 of 249,805 valid targets in the final mixed training set. Changing the output range would change the learning problem and require refitting. Deployment rotates predictions back to the world frame and clips normalized commands. The first round trains from scratch for 30 epochs with AdamW at 0.001. Subsequent rounds continue for 12 epochs each at 0.00045. Batch size is 256 and weight decay is 0.0001. The loss weights the first-step absolute error and the masked chunk mean equally. All policies use their final epoch.
 
 The expert-only training control executes the expert throughout the same episodes with identical masks, initialization seeds, architecture and optimizer schedule. The history experiment uses the exact aggregated observations and labels from the aligned learner. Five additional inputs encode displacement from tick *t* − 4 to *t* − 1. The first available observation supplies missing history at reset.
 
@@ -586,7 +590,9 @@ The expert's internal phase can lag a learner already descending behind the bloc
 
 On identical expert validation trajectories, mean first-command absolute error changed from 0.0539 to 0.0538 during approach, 0.0254 to 0.0298 during contact, 0.0219 to 0.0238 during active pushing and 0.0840 to 0.0878 in the eight observations following the pulse. These subsets overlap. The history variant has 21,912 parameters against 21,272 in the aligned model.
 
-The eight-command adaptive rule achieved 15/16 clean and 6/16 pulse holds for seed 42. The alternative caps execution at four commands. A threshold crossing during the first three commands interrupts the plan and starts eight ticks of continuous control. The controller then resumes four-command execution. Both use identical frozen single-model residual thresholds from the sparse monitoring experiment. The four-command version forecasts only the three eligible steps and suspends forecasts while replanning continuously. All frames remain available for replanning.
+The previous-policy contrast combines representation, new demonstrations, supervision masks, normalization and optimizer changes. Only the first round, one seed, compared world and aligned coordinates directly. Both scored zero. The test data do not establish an independent alignment effect.
+
+The eight-command adaptive rule achieved 15/16 clean and 6/16 pulse holds for seed 42. The alternative caps execution at four commands. A threshold crossing during the first three commands interrupts the plan and starts eight ticks of continuous control. The controller then resumes four-command execution. Both use identical frozen single-model residual thresholds from the sparse monitoring experiment. The four-command version forecasts only the three eligible steps and suspends forecasts while replanning continuously. All frames remain available for replanning. The eight-command rule starts checking at age two and resumes normal monitoring immediately after a new plan. The four-command rule permits age-one alarms, accounting for 139 of 250 alarms on pulse trials. The cap, eligible ages, forecast horizon and alarm response all change. The earlier threshold scales were transferred without recalibration on these policies.
 
 Across three seeds this rule achieved 45/48 clean and 40/48 pulse holds in validation. Fixed intervals of two and four achieved 45/48 and 36/48 pulse holds respectively. On 18 pulse replays, mean inference cost was 24.47 ms for the four-command adaptive rule, 27.81 ms for continuous and 22.74 ms for two-command execution. The fresh benchmark includes both adaptive rules and both history lengths.
 
@@ -626,6 +632,8 @@ python -m wam.device
 python -m pytest -q
 ```
 
+Run from the project root. Remove unrelated Python search paths with `unset PYTHONPATH` before installation. The launchers use the repository's `.venv/bin/python`. Resumable stages now check source and package versions and bind cached records to their filename and lock. Use a fresh suffix after changing inputs or code. Legacy caches cannot resume under the new checks. For the historical adaptive, efficient and recovery studies the repository supplies calibration decisions in `docs/adaptive-cpu/decision.json` and `docs/efficient-cpu/decision.json`. New local calibration runs do not automatically replace those decisions.
+
 The Ubuntu CI environment uses `libegl1`, `libegl-mesa0` and `libgl1-mesa-dri`. The rendering variables must be set before importing MuJoCo. The collection option `--physics-only` disables the renderer and omits the images required for vision training and GIF replay.
 
 GPU training requires a separate CUDA-enabled PyTorch installation in `.venv`. The command `python -m wam.device --require-cuda` verifies a tensor dot product and reads back the result. A failed check stops the CUDA workflow. Software EGL rendering is independent of the PyTorch device.
@@ -644,7 +652,7 @@ A single-start check uses `--count 1`. Replay applies the logged commands and ve
 
 ### Visual encoder training
 
-The launcher selects `.venv/bin/python` (Python 3.12 with CUDA-enabled PyTorch). It verifies a CUDA tensor operation before and after installing the simulator and plotting dependencies. The installation leaves PyTorch in place. Rendering uses software EGL. Training and evaluation require CUDA.
+The launcher selects `.venv/bin/python` (Python 3.12 with CUDA-enabled PyTorch). It verifies a CUDA tensor operation and checks the installed project dependencies. Install the project and a compatible CUDA PyTorch build first. Rendering uses software EGL. Training and evaluation require CUDA.
 
 ```bash
 bash scripts/encoder.sh all
@@ -731,7 +739,7 @@ The replay verifies the recorded gripper and block positions against re-simulate
 
 ### Forward dynamics
 
-The [dynamics configuration](../configs/dynamics.toml) specifies the encoder training and validation splits, the epoch-21 encoder and the seed-42 eight-command policy. The CPU and GPU profiles use the same frozen GPU-trained checkpoints to isolate the effect of the compute device.
+The [dynamics configuration](../configs/dynamics.toml) specifies the encoder training and validation splits, the epoch-21 encoder and the seed-42 eight-command policy. Both use the same frozen GPU-trained encoder and policy. Each profile trains its own forward models and generates its own trajectories. Use the matched comparison above for accuracy differences.
 
 The command `bash scripts/dynamics.sh all` runs the following four stages in order.
 
@@ -742,7 +750,7 @@ bash scripts/dynamics.sh eval
 bash scripts/dynamics.sh report
 ```
 
-The default profile requires CUDA. To reproduce the single-thread CPU measurements, run `bash scripts/dynamics.sh all cpu-reference`. Both profiles use the full experiment. Training requires a fresh run directory. The other stages rebuild their respective outputs in place.
+The default profile requires CUDA. To reproduce the single-thread CPU measurements, run `bash scripts/dynamics.sh all cpu-reference`. Both profiles use the full experiment. Training requires a fresh run directory. Use fresh directories for recording and evaluation. Historical trials and scores must be kept separate. New evaluations save individual forecast latency measurements in `latency-ms.npz`.
 
 See [Ensemble training](#ensemble-training) and [Physical prediction errors](#physical-prediction-errors) for the fitting procedure, baseline and evaluation results.
 
@@ -859,4 +867,4 @@ bash scripts/robust.sh test
 bash scripts/robust.sh report
 ```
 
-The main output is `runs/robust-cpu` plus the selected suffix. The expert-only and phase synchronization checks use `runs/robust-expert` and `runs/robust-sync` with that suffix. Each round stores its own training inputs, model checkpoints and losses. Testing locks the validation summaries, controller list, thresholds and checkpoint hashes before recording any test trajectory. A repeated test command reuses completed traces.
+The main output is `runs/robust-cpu` plus the selected suffix. The expert-only and phase synchronization checks use `runs/robust-expert` and `runs/robust-sync` with that suffix. The suffix applies to these three outputs. The recovery source is a separate setting in [robust.toml](../configs/robust.toml). If using a suffixed recovery run, set that path before starting. The expert and sync lookups require the documented directory prefixes. Each round stores its own training inputs, model checkpoints and losses. Testing locks the validation summaries, controller list, thresholds and checkpoint hashes before recording any test trajectory. A repeated test command reuses completed traces.
