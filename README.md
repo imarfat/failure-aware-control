@@ -16,7 +16,7 @@ The system autonomously controls a simulated Fetch robotic arm in MuJoCo using R
 
 The framework follows a modular World-Action Model (WAM) approach, combining a separately trained action policy and forward dynamics model through a shared state representation.
 
-The adaptive controller achieves **97.3% clean manipulation success and 88.7% success under physical disturbances**. Continuous replanning with extended observation history achieves **96.7% disturbed success**.
+Sparse Adaptive-4 achieved **95.0% clean manipulation success and 92.0% success under physical disturbances** in an independent repeat. In the original benchmark, Adaptive-4 achieved **88.7% disturbed success** and continuous replanning with extended observation history achieved **96.7%**.
 
 | Successful adaptive execution | Failed adaptive execution |
 | :---: | :---: |
@@ -70,9 +70,9 @@ The original three-model ensemble configuration contains 183,017 parameters. The
 
 1. **Observe:** Estimate the block position from a fixed overhead 64 × 64 RGB image and combine it with gripper coordinates and recent motion.
 2. **Plan:** Generate eight consecutive Cartesian commands in a goal-aligned coordinate frame.
-3. **Predict:** Forecast the expected block and gripper motion for the first three commands.
+3. **Predict:** Forecast block and gripper motion through the last reachable check, up to three commands ahead.
 4. **Execute:** Apply commands at a simulated control frequency of 25 Hz.
-5. **Monitor:** Compare the observed block position with its predicted trajectory.
+5. **Monitor:** Compare observed and predicted block positions after commands one and three of the plan.
 6. **Replan:** Renew the plan after four commands or interrupt earlier when the prediction residual exceeds a calibrated threshold.
 
 Following an alarm, the controller temporarily switches to continuous replanning for eight control ticks before resuming predictive monitoring.
@@ -87,7 +87,7 @@ See the [architecture documentation](docs/architecture.md) for model definitions
 
 ## Benchmark results
 
-The final benchmark evaluates 100 held-out simulator starts across three policy training seeds and nine controller configurations, comprising 5,400 learned-policy episodes.
+The original benchmark evaluates 100 held-out simulator starts across three policy training seeds and nine controller configurations, comprising 5,400 learned-policy episodes.
 
 Physical disturbances are introduced through a lateral force pulse of 50 N applied for 40 ms. Success requires the block to stay on the table and remain within 30 mm of the target for the final five observations of a 50-command episode.
 
@@ -121,11 +121,11 @@ CPU inference times represent mean computational cost per disturbed episode, mea
 
 ![Manipulation success and computational cost](docs/robust-cpu/benchmark.png)
 
-Adaptive-4 improves disturbed success by 18.3 percentage points over Fixed-4 and reduces inference cost by 10.8% relative to continuous replanning. Fixed-2 provides a stronger observed success-cost trade-off, while continuous execution with extended history achieves the highest disturbed success without predictive monitoring.
+The table, plot and demonstrations show the original benchmark. In a [separate evaluation](docs/experiments.md#frozen-policy-compute-comparison), Sparse Adaptive-4 achieved 276/300 disturbed holds on each of two new partitions. On the repeat, Fixed-2 achieved 275/300. The paired difference was +0.3 percentage points (95% interval −3.3 to +4.0).
 
 ### Execution monitoring
 
-| Metric | Adaptive-4 |
+| Metric | Original Adaptive-4 |
 |---|---:|
 | Disturbed final success | 88.7% |
 | Timely disturbance-associated alarms | 65.7% |
@@ -226,7 +226,7 @@ bash scripts/adaptive.sh all cpu full
 
 ### Robust policy benchmark
 
-The final benchmark includes corrective demonstration collection, iterative imitation, extended-history policies and matched controller evaluation.
+The original benchmark includes corrective demonstration collection, iterative imitation, extended-history policies and matched controller evaluation.
 
 See the [reproduction workflow](docs/experiments.md#reproducing-the-optimization-experiments) for the required checkpoints, configurations and execution commands.
 

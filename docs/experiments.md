@@ -600,6 +600,62 @@ Across three seeds this rule achieved 45/48 clean and 40/48 pulse holds in valid
 
 The final matched evaluation is presented at the beginning of this guide in [Robust policy results](#robust-policy-results).
 
+#### Frozen-policy compute comparison
+
+This separate experiment fixed the encoder, aligned round-three policies (42, 43, 44) and forward model 101. Clean Fixed-4 runs on resets 23000–23047 supplied the 99th percentile planar residual per fit and plan age, floored at 1 mm. At ages 1, 2 and 3 the thresholds in mm were (8.56, 14.96, 22.46), (8.63, 16.20, 23.61) and (11.08, 14.86, 22.47), respectively by fit.
+
+On resets 24000–24023 we compared multipliers 0.8, 1 and 1.3, maximizing pulse holds with at least 90% clean holds and at most two clean alarms per 100 plans. The learned predictor selected 1 (68/72 clean, 65/72 pulse, 1.80 alarms per 100 clean plans). Extrapolating the last one-tick displacement also selected 1. No stationary-block setting met both constraints. We report its lowest-alarm setting (1.3) as exploratory.
+
+We froze all schedules before testing on resets 25000–25099. Each column of outcomes covers 300 paired trials with the same final hold and 50 N pulse definitions as above. Of 9,000 records, 4,511 required simulation and 4,489 reused a trajectory only after all 50 commands matched exactly for the same reset, fit and condition. Timely counts episodes with an alarm during observations `k+1` through `k+4`. Unless specified, adaptive variants use the recalibrated detector at ages 1–3, a four-command cap and eight ticks of continuous control from the alarm.
+
+| Schedule | Clean holds | Pulse holds | Timely | Pulse CPU ms/episode |
+| --- | ---: | ---: | ---: | ---: |
+| Fixed-8 | 264 | 68 | 0 | 6.69 |
+| Fixed-4 | 276 | 219 | 0 | 12.65 |
+| Fixed-2 | 291 | 263 | 0 | 24.79 |
+| Continuous | 297 | 284 | 0 | 30.07 |
+| Adaptive-4, inherited thresholds | 281 | 261 | 176 | 26.59 |
+| Adaptive-4, recalibrated | 286 | 272 | 224 | 26.59 |
+| Sparse, ages 1 and 3 | 287 | 276 | 212 | 22.92 |
+| Age 1 only | 281 | 259 | 160 | 21.15 |
+| Age 3 only | 281 | 252 | 173 | 16.95 |
+| Immediate replan only | 282 | 243 | 227 | 26.41 |
+| Four continuous ticks | 286 | 264 | 223 | 26.36 |
+| Eight-command cap, ages 1–3 | 278 | 208 | 160 | 17.72 |
+| Two-command cap, age 1 | 290 | 272 | 241 | 28.32 |
+| Stationary block | 276 | 247 | 141 | 24.17 |
+| Constant velocity | 284 | 242 | 59 | 23.81 |
+
+**Compute.** We replayed each method's observations on the first 16 resets across all fits, with one warmed Ryzen 7 6800H CPU thread, two passes in randomized then reversed order, excluding simulation and rendering. Separate component timings for the inherited rule averaged 20.54 ms for perception, 4.04 for action generation, 2.61 for forecasting and 0.49 for residual checks per pulse episode. Sparse monitoring reduced mean frame encodes from 50 to 39.9 across all pulses. Prediction still recurses through age 2 to reach age 3.
+
+**Paired effects.** We used 95% percentile intervals from 10,000 whole-reset resamples retaining all fits (seed 426), conditional on these weights. Sparse gained 4.3 percentage points over Fixed-2 on pulses [0.3, 8.3] and lost 1.3 on clean trials [−4.0, 1.3]. The pulse result was sensitive to the test (exact two-sided reset sign flip, p = 0.059). Mean pulse cost was 7.5% lower [−14.3%, +1.3%], under the 105% budget ceiling but outside the ±5% matching band. Against continuous control, sparse used 23.8% less time and scored −2.7 points [−6.0, 0.3].
+
+At the same expected 22.92 ms pulse budget, choosing Fixed-2 on 84.6% of episodes and Fixed-4 otherwise gives 85.4% expected holds. Choosing continuous on 59.0% and Fixed-4 otherwise gives 85.8%. These are exploratory interpolations of measured costs and rates. Sparse scored 92.0%. The two cheaper residual references fell within 5% of Fixed-2 and both held less often.
+
+Secondary pulse contrasts are descriptive. Recalibration gained 3.7 points [1.0, 6.7] over inherited thresholds but cost 7.3% more than Fixed-2. With the same checks and response, shortening the cap from eight to four gained 21.3 points [14.7, 28.3]. Eight continuous ticks gained 9.7 points [5.3, 14.0] over one immediate replan and 2.7 [−0.7, 6.0] over four ticks. Omitting the age-2 check changed success by +1.3 points [−0.3, 3.3].
+
+**What the residual detects.** On identical Fixed-4 trajectories, the maximum threshold-normalized residual over the four-observation window separated pulses from clean trials (AUROC 0.979 [0.964, 0.990]) but weakly predicted failure among pulses (0.550 [0.462, 0.640], 4,000 reset resamples). It flagged 64/81 failures and 161/219 successes. The window was used only for scoring. Of 276 sparse pulse holds, 198 had timely alarms and 51 had no alarm at all. Final holds alone cannot establish alarm-driven recovery.
+
+**Independent repeat.** Resets 26000–26099 used unchanged thresholds and 2,400 full simulations. A clock-based control replanned every three ticks except for continuous execution on ticks 16–34, covering all possible first affected observations and eight further ticks. It used the protocol's timing range on both clean and pulse trials without observing the event. Absolute CPU times varied between runs. Compare costs within each run.
+
+| Schedule | Clean holds / 300 | Pulse holds / 300 | Pulse CPU ms/episode | Sparse minus schedule, pulse points (95% interval) |
+| --- | ---: | ---: | ---: | ---: |
+| Sparse | 285 | 276 | 27.91 | |
+| Fixed-2 | 288 | 275 | 30.32 | +0.3 [−3.3, 4.0] |
+| Continuous | 297 | 282 | 38.28 | −2.0 [−6.0, 1.7] |
+| Clock-based | 290 | 273 | 27.93 | +1.0 [−4.0, 5.7] |
+
+Sparse used 8.0% less pulse CPU time than Fixed-2 [−12.7%, −3.2%]. Its first success advantage did not replicate. The clock-based rule matched mean cost within 0.1% and had similar outcomes. These results do not establish that prediction beats a simple schedule at comparable cost.
+
+**Sparse Adaptive-4.** The production schedule uses the [frozen calibration](../configs/sparse.json) and stops forecasts at the last reachable check. Full simulations reproduced all 60,000 recorded sparse commands and all 1,200 outcomes across both partitions. The timings above come from the diagnostic schedules before terminal forecast trimming.
+
+With the original fitted checkpoints and recovery manifest, run the two partitions separately. Use the same commands with `burst/3/aligned/burst/all` added to include the original Adaptive-4 reference in a fresh output directory.
+
+```bash
+python -m wam.robust_trials --root runs/robust-cpu --tag verified-sparse --split sparse sparse/3/aligned/sparse/all
+python -m wam.robust_trials --root runs/robust-cpu --tag verified-replication --split replication sparse/3/aligned/sparse/all
+```
+
 ## Reproduction workflow
 
 Run commands from the repository root with the project environment active. A fresh clone does not include generated demonstrations, model checkpoints or raw run traces. The robust benchmark depends on these artifacts, so reproduce its prerequisites before starting it.

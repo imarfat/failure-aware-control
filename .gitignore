@@ -95,6 +95,7 @@ events.out.tfevents.*
 MUJOCO_LOG.TXT
 /recovery.gif
 /docs/failure-aware-wam.pdf
+!/docs/architecture.md
 
 # LaTeX build files
 *.aux
