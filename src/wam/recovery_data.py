@@ -6,6 +6,9 @@ from pathlib import Path
 
 import numpy as np
 
+from .traces import held
+from .experiment import freeze_inputs, read_record, save_record
+
 from .adaptive_setup import load_models, read, starts, write
 from .efficient_setup import residual, settings
 from .policy import fingerprint
@@ -88,17 +91,9 @@ def correct(env, row, at):
         grips.append(env.grip)
         blocks.append(env.block)
     blocks = np.array(blocks)
-    distance = np.linalg.norm(blocks[:, :2] - env.goal, axis=1)
-    on_table = np.all(abs(blocks[:, :2] - [1.30, .75]) <= [.25, .35]) and np.all(blocks[:, 2] > .39)
-    success = on_table and np.all(distance[-env.task["hold"]:] <= env.task["tolerance"])
+    success = held(blocks, env.goal, env.task)
     return dict(rgb=np.array(frames), grip=np.array(grips), intended=np.array(labels),
                 goal=env.goal, block=blocks[at-1:], success=bool(success), at=at)
-
-
-def save(path, **data):
-    tmp = path.with_suffix(".partial.npz")
-    np.savez_compressed(tmp, **data)
-    tmp.replace(path)
 
 
 def source_config(root):
@@ -130,6 +125,7 @@ def collect_part(args):
                 fit = cfg["fits"][i % len(cfg["fits"])]
                 path = root / split / f"{seed}.npz"
                 if path.exists():
+                    read_record(path, root/"collection-lock.json")
                     continue
                 row = execute(env, cfg, controls[fit], seed, True)
                 data = dict(seed=seed, fit=fit, k=row["k"], force=row["force"],
@@ -138,7 +134,7 @@ def collect_part(args):
                             age=row["age"], alarm=row["alarm"], success=False)
                 if not row["success"]:
                     data.update(correct(env, row, handoff(row)))
-                save(path, **data)
+                save_record(path, root/"collection-lock.json", **data)
                 if index == 0 and i % (workers * 5) == 0:
                     print("Collected", split, seed, flush=True)
 
@@ -150,6 +146,8 @@ def collect(root, workers):
         raise ValueError("Collection configuration changed")
     if not manifest.exists():
         write(manifest, cfg)
+    freeze_inputs(root/"collection-lock.json", dict(manifest=fingerprint(manifest)),
+                  create=not any(root.glob("*/*.npz")))
     for split in ("train", "holdout"):
         (root / split).mkdir(exist_ok=True)
     with ProcessPoolExecutor(workers, mp_context=get_context("spawn")) as pool:

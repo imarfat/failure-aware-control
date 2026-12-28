@@ -7,11 +7,11 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from .adaptive_setup import read, write
+from .experiment import freeze_inputs, read_record, save_record
 from .evaluate_recovery import groups
 from .expert import Expert
 from .policy import features, fingerprint
-from .recovery_data import Push, save
+from .recovery_data import Push
 from .robust_diagnosis import held, settings
 from .robust_policy import load_chunk
 from .train_policy import runtime
@@ -82,29 +82,35 @@ def worker(args):
             seed = spec["train_start"] + (iteration-1)*count + i
             fit = fits[i % len(fits)]
             path = root / f"r{iteration}/samples/{seed}.npz"
-            if not path.exists():
+            lock = path.parent.parent/"collection.json"
+            if path.exists():
+                read_record(path, lock)
+            else:
                 row = collect(env, encoder, policies[fit], seed, bool(i % 2), iteration == 1, sync, expert_only)
-                save(path, **row, fit=fit)
+                save_record(path, lock, **row, fit=fit)
 
 
-def run(root, iteration, workers, sync, expert_only):
-    spec, cfg = settings()
+def collection_inputs(root, iteration, spec, cfg, sync, expert_only):
     if not 1 <= iteration <= spec["rounds"]:
         raise ValueError("Invalid collection round")
-    dest = root / f"r{iteration}"
-    (dest / "samples").mkdir(parents=True, exist_ok=True)
     source = Path(spec["source"]) / "policies-cpu"
     parents = {str(s): fingerprint(source / f"s{s}-h8/best.pt" if iteration == 1 or expert_only else
                                    root / f"r{iteration-1}/aligned-{s}.pt") for s in spec["seeds"]}
-    metadata = dict(spec=spec, parents=parents, round=iteration, hashes=cfg["hashes"])
+    metadata = dict(spec=spec, parents=parents, round=iteration, hashes=cfg["hashes"],
+                    manifest=fingerprint(Path(spec["source"])/"manifest.json"))
     if expert_only:
         metadata.update(parents={}, expert_only=True)
     if sync:
         metadata["synchronize"] = True
-    lock = dest / "collection.json"
-    if lock.exists() and read(lock) != metadata:
-        raise ValueError("Collector inputs changed")
-    write(lock, metadata)
+    return metadata
+
+
+def run(root, iteration, workers, sync, expert_only):
+    spec, cfg = settings()
+    metadata = collection_inputs(root, iteration, spec, cfg, sync, expert_only)
+    dest = root / f"r{iteration}"
+    (dest / "samples").mkdir(parents=True, exist_ok=True)
+    freeze_inputs(dest/"collection.json", metadata, create=not any((dest/"samples").glob("*.npz")))
     with ProcessPoolExecutor(workers, mp_context=get_context("spawn")) as pool:
         list(pool.map(worker, [(root, spec, cfg, iteration, i, workers, sync, expert_only) for i in range(workers)]))
     print("Completed round", iteration, flush=True)

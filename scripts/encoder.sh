@@ -18,19 +18,16 @@ check_gpu() {
 }
 setup() {
     check_gpu
-    # The project environment supplies PyTorch independently of rendering dependencies.
-    "$py" -m pip install 'gymnasium==1.4.0' 'gymnasium-robotics==1.4.3' 'mujoco==3.3.7' 'matplotlib>=3.9,<4'
     "$py" -m pip check
     "$py" -m pip list --format=freeze > runs/logs/environment.txt
     "$py" -c 'from wam.simulator import Fetch; import matplotlib.pyplot'
-    check_gpu
 }
 prepare() {
     bash scripts/prepare_baseline.sh "$data"
 }
 train() {
     check_gpu
-    "$py" -m wam.train_encoder --require-cuda --train "$data/train" --validation "$data/validation" --out "$run"
+    "$py" -m wam.train_encoder --train "$data/train" --validation "$data/validation" --out "$run"
 }
 evaluate() {
     check_gpu

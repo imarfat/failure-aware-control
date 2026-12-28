@@ -14,6 +14,7 @@ from .expert import Expert
 from .policy import features
 from .recovery_data import Push
 from .train_policy import runtime
+from .traces import held
 
 
 def settings():
@@ -31,13 +32,6 @@ def settings():
     if cfg["experiment"]["force_n"] != 50 or spec["seeds"] != cfg["fits"]:
         raise ValueError("Unexpected force or fit seeds")
     return spec, cfg
-
-
-def held(blocks, goal, task):
-    b = np.asarray(blocks)
-    dist = np.linalg.norm(b[-task["hold"]:, :2] - goal, axis=1)
-    return bool(len(dist) == task["hold"] and np.all(dist <= task["tolerance"]) and
-                np.all(abs(b[:, :2] - [1.30, .75]) <= [.25, .35]) and np.all(b[:, 2] > .39))
 
 
 def expert_trial(env, seed, force):

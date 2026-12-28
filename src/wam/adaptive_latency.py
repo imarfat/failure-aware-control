@@ -8,8 +8,8 @@ import torch
 
 from .adaptive_metrics import NAMES, cost
 from .adaptive_setup import read, starts, write
-from .adaptive_trials import filename, reference_controls
-from .policy import fingerprint
+from .adaptive_trials import filename, freeze, reference_controls
+from .experiment import read_record
 from .policy_rollout import CONDITIONS
 from .train_policy import runtime
 
@@ -41,8 +41,7 @@ def bench(root, cfg, decision, cases, device, names=NAMES, builder=reference_con
             for seed in seeds:
                 offset = (seed + fit) % len(names)
                 for name in names[offset:] + names[:offset]:
-                    with np.load(root / "test" / filename(fit, seed, kind, name)) as d:
-                        data = {k: d[k] for k in ("rgb", "grip", "goal")}
+                    data = read_record(root/"test"/filename(fit, seed, kind, name), root/"test.json")
                     if seed == seeds[0]:
                         replay(group[name], data)
                     ticks, count = replay(group[name], data)
@@ -61,12 +60,8 @@ def bench(root, cfg, decision, cases, device, names=NAMES, builder=reference_con
 
 
 def measure(root, paired, count):
-    cfg = read(root / "manifest.json")
-    decision = read(root / "decision.json")
     lock = read(root / "test.json")
-    for key in ("manifest", "decision"):
-        if fingerprint(root / f"{key}.json") != lock[key]:
-            raise ValueError("Frozen experiment settings changed")
+    cfg, decision = freeze(root, lock["workers"], create=False)
     excluded = set(read(root / "results.json")["excluded_shift_seeds"])
     cases = {kind: [seed for seed in starts(cfg, "test")
                     if kind != "shift" or seed not in excluded][:count] for kind in CONDITIONS}

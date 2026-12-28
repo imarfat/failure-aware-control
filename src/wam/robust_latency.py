@@ -5,18 +5,20 @@ import argparse
 import numpy as np
 
 from .adaptive_latency import replay
-from .adaptive_setup import read, write
+from .adaptive_setup import write
 from .robust_diagnosis import settings
-from .robust_trials import build
+from .robust_trials import build, verify_trials
+from .experiment import read_record
 from .train_policy import runtime
 
 
 def measure(root, sources, output, count=12):
     runtime(True)
-    _, cfg = settings()
+    spec_cfg, cfg = settings()
     index, specs = {}, []
     for folder in sources:
-        args = read(root / folder / "settings.json")
+        split = "test" if folder == "test" else "validation"
+        args = verify_trials(root, folder, spec_cfg, cfg, split)
         for spec in args["specs"]:
             index[spec[0]] = root / folder
             specs.append(spec)
@@ -33,14 +35,15 @@ def measure(root, sources, output, count=12):
                 offset = (seed+fit) % len(names)
                 for name in names[offset:] + names[:offset]:
                     policy = groups[fit, name]
-                    with np.load(index[name] / f"{name}-{fit}-{seed}-{pulse}.npz") as r:
-                        data = {k: r[k] for k in ("rgb", "grip", "goal")}
-                        if seed == start:
-                            replay(policy, data)
-                        ticks, calls = replay(policy, data)
-                        if calls != int(r["calls"]):
-                            raise ValueError("Deployment replay mismatch")
-                        values[name].append(ticks)
+                    path = index[name] / f"{name}-{fit}-{seed}-{pulse}.npz"
+                    r = read_record(path, index[name]/"settings.json")
+                    data = {k: r[k] for k in ("rgb", "grip", "goal")}
+                    if seed == start:
+                        replay(policy, data)
+                    ticks, calls = replay(policy, data)
+                    if calls != int(r["calls"]):
+                        raise ValueError("Deployment replay mismatch")
+                    values[name].append(ticks)
         summary[kind] = {}
         for name, ticks in values.items():
             a = np.array(ticks)

@@ -10,8 +10,12 @@ from PIL import Image, ImageDraw, ImageFont
 from .adaptive_metrics import median, paired, recovery
 from .adaptive_setup import read, starts, write
 from .recovery_report import render
-from .robust_diagnosis import held, settings
+from .robust_diagnosis import settings
 from .robust_test import freeze
+from .robust_trials import sibling, verify_trials
+from .config import load
+from .experiment import read_record
+from .traces import validate_trace
 
 LABELS = {"parent": "Prior recovery policy", "expertfit": "Expert rollouts only",
           "continuous": "DAgger, continuous", "history": "DAgger, longer history",
@@ -25,11 +29,11 @@ def trace(root, name, fit, seed, pulse):
     return root / "test" / f"{name}-{fit}-{seed}-{int(pulse)}.npz"
 
 
-def score(record, task):
+def score(record, task, disturbance=None, force_n=50.):
+    sim = dict(task=task, disturbance=disturbance or load()["disturbance"])
+    validate_trace(record, sim, force_n=force_n)
     r = {k: record[k].item() for k in ("fit", "seed", "method", "kind", "success", "k",
                                        "calls", "encodes", "discarded", "final_mm", "lateral_mm")}
-    if not record["valid"] or r["success"] != held(record["block"], record["goal"], task):
-        raise ValueError("Invalid trace or final hold")
     start = r["k"] + 1
     alarms = record["alarm"] if "alarm" in record else np.zeros(task["horizon"], bool)
     renewals = np.ones(task["horizon"], bool)
@@ -59,6 +63,8 @@ def summarize(group):
             values = [r[key] for r in group if r[key] is not None]
             out[key] = dict(n=len(values), median=median(values),
                             mean=float(np.mean(values)) if values else None)
+        out["timely_and_hold"] = sum(r["alarm_ms"] is not None and r["success"] for r in group)
+        out["no_alarm_and_hold"] = sum(not r["alarms"] and r["success"] for r in group)
         out["lateral_mm"] = np.percentile([r["lateral_mm"] for r in group], [10, 50, 90]).tolist()
     return out
 
@@ -66,7 +72,7 @@ def summarize(group):
 def evaluate(root):
     spec, cfg = settings()
     lock = freeze(root)
-    if read(root / "test/settings.json")["specs"] != lock["specs"]:
+    if verify_trials(root, "test", spec, cfg, "test")["specs"] != lock["specs"]:
         raise ValueError("Trial list changed")
     rows = []
     for seed in starts(spec, "test"):
@@ -74,28 +80,29 @@ def evaluate(root):
         for fit in spec["seeds"]:
             for name in LABELS:
                 for pulse in (False, True):
-                    with np.load(trace(root, name, fit, seed, pulse)) as d:
-                        r = score(d, cfg["simulation"]["task"])
-                        identity = (r["fit"], r["seed"], r["method"], r["kind"])
-                        if identity != (fit, seed, name, "pulse" if pulse else "clean"):
-                            raise ValueError("Trial identity mismatch")
-                        k = r["k"]
-                        key = (k, *d["goal"], *d["block"][0], *d["grip"][0])
-                        if signature is not None and key != signature:
-                            raise ValueError("Start or pulse time mismatch")
-                        signature = key
-                        if pulse:
-                            if force is None:
-                                force = d["force"]
-                            np.testing.assert_array_equal(force, d["force"])
-                            np.testing.assert_allclose(np.linalg.norm(force), 50.)
-                            np.testing.assert_allclose(force @ (d["goal"]-d["block"][0,:2]), 0., atol=1e-8)
-                            np.testing.assert_allclose(before, d["block"][:k+1], rtol=0, atol=1e-8)
-                        else:
-                            before = d["block"][:k+1]
-                            if np.any(d["force"]):
-                                raise ValueError("Unexpected clean force")
-                        rows.append(r)
+                    d = read_record(trace(root, name, fit, seed, pulse), root/"test/settings.json")
+                    r = score(d, cfg["simulation"]["task"], cfg["simulation"]["disturbance"],
+                              cfg["experiment"]["force_n"])
+                    identity = (r["fit"], r["seed"], r["method"], r["kind"])
+                    if identity != (fit, seed, name, "pulse" if pulse else "clean"):
+                        raise ValueError("Trial identity mismatch")
+                    k = r["k"]
+                    key = (k, *d["goal"], *d["block"][0], *d["grip"][0])
+                    if signature is not None and key != signature:
+                        raise ValueError("Start or pulse time mismatch")
+                    signature = key
+                    if pulse:
+                        if force is None:
+                            force = d["force"]
+                        np.testing.assert_array_equal(force, d["force"])
+                        np.testing.assert_allclose(np.linalg.norm(force), 50.)
+                        np.testing.assert_allclose(force @ (d["goal"]-d["block"][0,:2]), 0., atol=1e-8)
+                        np.testing.assert_allclose(before, d["block"][:k+1], rtol=0, atol=1e-8)
+                    else:
+                        before = d["block"][:k+1]
+                        if np.any(d["force"]):
+                            raise ValueError("Unexpected clean force")
+                    rows.append(r)
     result = dict(episodes=len(rows), reference=read(root / "test-expert.json"),
                   conditions={}, differences={})
     for kind in ("clean", "pulse"):
@@ -117,8 +124,8 @@ def evaluate(root):
 
 def training(root):
     spec, _ = settings()
-    other = root.parent / root.name.replace("robust-cpu", "robust-expert", 1)
-    sync = root.parent / root.name.replace("robust-cpu", "robust-sync", 1)
+    other = sibling(root, "expert")
+    sync = sibling(root, "sync")
     trials = {tag: read(root / tag / "scores.json") for tag in ("v1","v2","v3","memory","cadence","adaptive")}
     trials["expertfit"] = read(other / "v3/scores.json")
     trials["sync"] = read(sync / "v1/scores.json")
@@ -188,8 +195,8 @@ def movies(root, rows):
         _, seed, fit = min(candidates)
         records, views = [], []
         for method in ("two", "burst"):
-            with np.load(trace(root, method, fit, seed, True)) as d:
-                records.append(dict(d))
+            path = trace(root, method, fit, seed, True)
+            records.append(read_record(path, root/"test/settings.json"))
             views.append(render(records[-1], task))
         k = int(records[0]["k"])
         chosen[key] = dict(seed=seed, fit=fit, k=k, force=records[0]["force"].tolist(),

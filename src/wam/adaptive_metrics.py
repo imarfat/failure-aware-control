@@ -7,9 +7,10 @@ import numpy as np
 
 from .adaptive import ERROR, SPREAD, STALL, VARIANTS
 from .adaptive_setup import read, starts, write
-from .adaptive_trials import filename
-from .policy import fingerprint
+from .adaptive_trials import filename, freeze
+from .experiment import read_record
 from .policy_rollout import CONDITIONS
+from .traces import validate_trace
 
 BASELINES = ("BC", "Chunk-8", "Chunk-4", "Chunk-2", "Chunk-1")
 NAMES = (*BASELINES, *VARIANTS)
@@ -24,9 +25,13 @@ def recovery(distance, k, task):
     return None
 
 
+def first_affected(k, kind):
+    """State edits and masks affect frame k. Lost command k affects frame k+1."""
+    return k + int(kind == "loss")
+
+
 def detection(alarms, k, kind, duration):
-    # A missing command at k can first affect the observation at k+1.
-    first = k + int(kind == "loss")
+    first = first_affected(k, kind)
     window = duration if kind == "occlusion" else 4
     indices = np.flatnonzero(alarms[first:first + window])
     return int(indices[0]) * PERIOD if len(indices) else None
@@ -36,17 +41,19 @@ def episode(d, sim, name):
     k, kind = int(d["k"]), str(d["kind"])
     row = {key: d[key].item() for key in ("seed", "fit", "kind", "method", "k", "valid",
            "contact", "success", "calls", "encodes", "discarded", "final_mm")}
-    row["recovery_ms"] = recovery(d["distance"], k, sim["task"]) if kind in ("shift", "loss") else None
+    first = first_affected(k, kind)
+    row["recovery_ms"] = recovery(d["distance"], first, sim["task"]) if kind in ("shift", "loss") else None
     row["timing"] = d["timing"]
     row["inference_ms"] = float(row["timing"][:, 0].sum())
     if name in VARIANTS or "alarm" in d:
         alarms = d["alarm"]
-        assert row["discarded"] == int(d["dropped"].sum())
+        if row["discarded"] != int(d["dropped"].sum()):
+            raise ValueError("Inconsistent discarded command count")
         row.update(alarms=int(np.count_nonzero(alarms)),
                    error=int(np.count_nonzero(alarms & ERROR)),
                    spread=int(np.count_nonzero(alarms & SPREAD)),
                    stall=int(np.count_nonzero(alarms & STALL)),
-                   pre_event=int(np.count_nonzero(alarms[:k])) if kind != "clean" else 0,
+                   pre_event=int(np.count_nonzero(alarms[:first])) if kind != "clean" else 0,
                    delay_ms=detection(alarms, k, kind, sim["disturbance"]["duration"])
                    if kind != "clean" else None)
     return row
@@ -109,6 +116,8 @@ def paired(a, b, key):
         return {(r["seed"], r["fit"]): float(r[key] if key == "success" else r[key] is not None)
                 for r in group}
     left, right = scores(a), scores(b)
+    if len(left) != len(a) or len(right) != len(b):
+        raise ValueError("Duplicate reset and fit")
     if left.keys() != right.keys():
         raise ValueError("Unmatched test cases")
     if not left:
@@ -121,23 +130,35 @@ def paired(a, b, key):
     return dict(delta_pp=float(delta.mean()), ci95_pp=np.percentile(boot, [2.5, 97.5]).tolist())
 
 
-def analyze(root):
-    cfg, decision, lock = [read(root / f"{n}.json") for n in ("manifest", "decision", "test")]
-    for name in ("manifest", "decision"):
-        if fingerprint(root / f"{name}.json") != lock[name]:
-            raise ValueError("Test settings changed")
+def recorded_rows(root, cfg, names):
     rows = []
-    for fit in cfg["fits"]:
-        for seed in starts(cfg, "test"):
-            for kind in CONDITIONS:
-                for name in NAMES:
-                    path = root / "test" / filename(fit, seed, kind, name)
-                    with np.load(path, allow_pickle=False) as d:
-                        row = episode(d, cfg["simulation"], name)
-                    if (row["fit"], row["seed"], row["kind"], row["method"]) != (fit, seed, kind, name):
-                        raise ValueError(f"Incorrect trace {path}")
-                    rows.append(row)
-    invalid = matched(rows)
+    for seed in starts(cfg, "test"):
+        start = None
+        for kind in CONDITIONS:
+            for fit in cfg["fits"]:
+                for name in names:
+                    key = (fit, seed, kind, name)
+                    path = root/"test"/filename(*key)
+                    d = read_record(path, root/"test.json")
+                    validate_trace(d, cfg["simulation"], expected=key)
+                    signature = (int(d["k"]), *d["goal"], *d["block"][0], *d["grip"][0])
+                    if start is not None and signature != start:
+                        raise ValueError(f"Mismatched reset in {path}")
+                    start = signature
+                    rows.append(episode(d, cfg["simulation"], name))
+    excluded = matched(rows)
+    with (root / "episodes.csv").open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(dict.fromkeys(
+            k for r in rows for k in r if k != "timing")), extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(rows)
+    return rows, excluded
+
+
+def analyze(root):
+    lock = read(root/"test.json")
+    cfg, decision = freeze(root, lock["workers"], create=False)
+    rows, invalid = recorded_rows(root, cfg, NAMES)
     report = dict(excluded_shift_seeds=invalid, workers=lock["workers"], runtime=cfg["runtime"],
                   fits=cfg["fits"], test=cfg["test"], threshold=decision["threshold"],
                   feasible=decision["feasible"], budget_ms=decision["budget_ms"],
@@ -168,11 +189,6 @@ def analyze(root):
         for table in [*report["conditions"].values(), *report["shift_by_contact"].values()]:
             for group in table.values():
                 group.pop("within_budget", None)
-    with (root / "episodes.csv").open("w", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=list(dict.fromkeys(
-            k for r in rows for k in r if k != "timing")), extrasaction="ignore")
-        writer.writeheader()
-        writer.writerows(rows)
     write(root / "results.json", report)
     print("Matched shift exclusions:", len(invalid))
     for name in NAMES:

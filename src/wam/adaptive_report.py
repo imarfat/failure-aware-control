@@ -12,6 +12,7 @@ from .adaptive import ERROR, SPREAD, STALL
 from .adaptive_metrics import BASELINES, NAMES
 from .adaptive_setup import read, write
 from .adaptive_trials import filename
+from .experiment import read_record
 from .replay import scene
 from .simulator import Fetch
 
@@ -156,7 +157,8 @@ def views(record, task):
         with mj.Renderer(env.m, width=416, height=296) as renderer:
             for t, block in enumerate(record["block"]):
                 if t == record["k"]:
-                    assert env.shift(record["delta"])
+                    if not env.shift(record["delta"]):
+                        raise ValueError("Invalid shift during replay")
                 np.testing.assert_allclose(env.block, block, atol=1e-6, rtol=0)
                 np.testing.assert_allclose(env.grip, record["grip"][t], atol=1e-6, rtol=0)
                 frames.append(scene(renderer, env, camera, options))
@@ -170,8 +172,7 @@ def movie(root, task, meta, outcome, pair=("Chunk-8", "Adaptive"),
     records, images = [], []
     for name in pair:
         path = root / "test" / filename(meta["fit"], meta["seed"], "shift", name)
-        with np.load(path) as d:
-            records.append(dict(d))
+        records.append(read_record(path, root/"test.json"))
         images.append(views(records[-1], task))
     record = records[-1]
     k = meta["k"]

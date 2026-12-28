@@ -13,6 +13,7 @@ from .adaptive_setup import read, starts, write
 from .adaptive_trials import filename
 from .evaluate_recovery import NAMES, groups
 from .policy import fingerprint
+from .experiment import freeze_inputs, read_record
 from .pulse import step
 from .replay import scene
 from .simulator import Fetch
@@ -26,14 +27,14 @@ def timing(folder, cfg):
         for seed in cases:
             offset = (seed + fit) % len(NAMES)
             for name in NAMES[offset:] + NAMES[:offset]:
-                with np.load(folder / "test" / filename(fit, seed, "pulse", name)) as d:
-                    data = {k: d[k] for k in ("rgb", "grip", "goal")}
-                    if seed == cases[0]:
-                        replay(group[name], data)
-                    elapsed, calls = replay(group[name], data)
-                    if calls != int(d["calls"]):
-                        raise ValueError("Replay diverged from rollout")
-                    ticks[name].append(elapsed)
+                path = folder / "test" / filename(fit, seed, "pulse", name)
+                data = read_record(path, folder/"test-lock.json")
+                if seed == cases[0]:
+                    replay(group[name], data)
+                elapsed, calls = replay(group[name], data)
+                if calls != int(data["calls"]):
+                    raise ValueError("Replay diverged from rollout")
+                ticks[name].append(elapsed)
     np.savez_compressed(folder / "latency.npz", **ticks)
     result = {}
     for name, samples in ticks.items():
@@ -125,8 +126,8 @@ def examples(folder, cfg):
         seed, fit = min(candidates)
         records, views = [], []
         for method in ("Base-Dense", "Recovery-Dense"):
-            with np.load(folder / "test" / filename(fit, seed, "pulse", method)) as d:
-                records.append(dict(d))
+            path = folder / "test" / filename(fit, seed, "pulse", method)
+            records.append(read_record(path, folder/"test-lock.json"))
             views.append(render(records[-1], cfg["simulation"]["task"]))
         k = int(records[0]["k"])
         chosen[event] = dict(seed=seed, fit=fit, k=k, force=records[0]["force"].tolist(),
@@ -160,11 +161,9 @@ def examples(folder, cfg):
 def report(root, device):
     folder = root / f"policies-{device}"
     cfg = read(root / "manifest.json")
-    lock = read(folder / "test-lock.json")
-    for key, path in (("manifest", root / "manifest.json"), ("training", folder / "training.json"),
-                      ("continued", folder / "continued/training.json"), ("pilot", folder / "pilot.json")):
-        if fingerprint(path) != lock[key]:
-            raise ValueError("Benchmark inputs changed")
+    inputs = dict(manifest=fingerprint(root/"manifest.json"), training=fingerprint(folder/"training.json"),
+                  continued=fingerprint(folder/"continued/training.json"), pilot=fingerprint(folder/"pilot.json"))
+    freeze_inputs(folder/"test-lock.json", inputs, create=False)
     timing(folder, cfg)
     chart(folder)
     examples(folder, cfg)

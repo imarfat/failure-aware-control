@@ -63,6 +63,8 @@ class Chunk(nn.Module):
 
 def load_chunk(path):
     ck = torch.load(path, weights_only=True, map_location="cpu")
+    if path.name != f"{ck['variant']}-{ck['seed']}.pt" or path.parent.name != f"r{ck['iteration']}":
+        raise ValueError("Checkpoint metadata differs from path")
     model = Chunk(ck["variant"])
     model.load_state_dict(ck["model"])
     return model.eval().requires_grad_(False)

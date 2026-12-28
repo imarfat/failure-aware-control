@@ -9,7 +9,10 @@ import torch
 
 from .adaptive_setup import load_models, read, starts, write
 from .aggregate import state
-from .recovery_data import Push, execute, save
+from .experiment import freeze_inputs, read_record, save_record
+from .policy import fingerprint
+from .recovery_data import Push, execute
+from .traces import validate_trace
 from .robust_diagnosis import settings
 from .robust_policy import load_chunk
 from .train_policy import runtime
@@ -71,6 +74,66 @@ class Control:
         return self.queue[t-self.start]
 
 
+def sibling(root, role):
+    """Keep the suffix used by scripts/robust.sh and reject ambiguous roots."""
+    prefix = "robust-cpu"
+    if not root.name.startswith(prefix) or role not in ("expert", "sync"):
+        raise ValueError("Expected runs/robust-cpu<SUFFIX> and an expert or sync control")
+    path = root.with_name("robust-" + role + root.name[len(prefix):])
+    if path.resolve() == root.resolve():
+        raise ValueError("Control aliases the learner directory")
+    return path
+
+
+def checkpoint(root, iteration, variant, fit):
+    if variant == "expertfit":
+        expert = checkpoint(sibling(root, "expert"), iteration, "aligned", fit)
+        learner = checkpoint(root, iteration, "aligned", fit)
+        if fingerprint(expert) == fingerprint(learner):
+            raise ValueError("Expert and learner checkpoints are identical")
+        return expert
+    if variant not in ("aligned", "history", "world"):
+        raise ValueError("Unknown representation")
+    path = root / f"r{iteration}/{variant}-{fit}.pt"
+    info = read(path.with_suffix(".json"))
+    if (info["variant"], info["seed"], info["iteration"], info["sha256"]) != (
+            variant, fit, iteration, fingerprint(path)):
+        raise ValueError(f"Wrong or changed checkpoint {path}")
+    return path
+
+
+def trial_inputs(root, spec, cfg, specs, split, workers):
+    if workers < 1 or not specs or len({row[0] for row in specs}) != len(specs):
+        raise ValueError("Invalid worker count or duplicated method")
+    paths = {Path(spec["source"]) / "manifest.json"}
+    for name, iteration, variant, mode, fits in specs:
+        if (not name or Path(name).name != name or mode not in ("1", "2", "4", "8", "dense", "burst")
+                or not fits or len(set(fits)) != len(fits) or not set(fits) <= set(spec["seeds"])):
+            raise ValueError("Invalid trial specification")
+        for fit in fits:
+            if variant == "parent":
+                if mode != "1":
+                    raise ValueError("The parent baseline runs continuously")
+                parent = Path(spec["source"]) / "policies-cpu"
+                paths.update([parent/"training.json", parent/f"s{fit}-h8/best.pt"])
+            else:
+                paths.add(checkpoint(root, iteration, variant, fit))
+    if split == "test":
+        paths.add(root/"test-lock.json")
+    if any(fingerprint(p) != h for p, h in cfg["hashes"].items()):
+        raise ValueError("Frozen experiment inputs changed")
+    return dict(specs=specs, split=spec[split], workers=workers, experiment=spec,
+                rule=cfg["rule"], frozen=cfg["hashes"],
+                inputs={str(p): fingerprint(p) for p in sorted(paths)})
+
+
+def verify_trials(root, tag, spec, cfg, split):
+    lock = root/tag/"settings.json"
+    saved = read(lock)
+    inputs = trial_inputs(root, spec, cfg, saved["specs"], split, saved["workers"])
+    return freeze_inputs(lock, inputs, create=False)
+
+
 def build(root, cfg, specs):
     bases, models = load_models(cfg, "cpu")
     groups = {}
@@ -85,10 +148,7 @@ def build(root, cfg, specs):
                 ctl = reference[fit]["Recovery-Continuous"]
             else:
                 encoder = bases[fit]["Chunk-1"].encoder
-                if variant == "expertfit":
-                    policy = load_chunk(root.parent / root.name.replace("robust-cpu", "robust-expert", 1) / f"r{iteration}/aligned-{fit}.pt")
-                else:
-                    policy = load_chunk(root / f"r{iteration}/{variant}-{fit}.pt")
+                policy = load_chunk(checkpoint(root, iteration, variant, fit))
                 if mode in ("dense", "burst"):
                     rule = cfg["rule"]
                     limits = np.array(rule["limits_mm"][str(fit)]["one"])*rule["threshold"]/1000
@@ -111,28 +171,29 @@ def worker(args):
                 for pulse in (False, True):
                     path = folder / f"{name}-{fit}-{seed}-{int(pulse)}.npz"
                     if path.exists():
+                        read_record(path, folder/"settings.json")
                         continue
                     ctl = controls[fit, name]
                     r = execute(env, cfg, ctl, seed, pulse)
                     if isinstance(ctl, Control):
                         r.update(alarm=np.array(ctl.alarms), age=np.array(ctl.ages))
-                    save(path, **r, fit=fit, method=name)
+                    save_record(path, folder/"settings.json", **r, fit=fit, method=name)
 
 
 def validate(root, tag, specs, workers, split="validation"):
     spec, cfg = settings()
-    if split == "validation" and tag in ("test", "final"):
+    if (not tag or Path(tag).name != tag or tag == ".." or split not in ("validation", "test")
+            or (split == "test") != (tag == "test") or tag == "final"):
         raise ValueError("Reserved test directory")
     folder = root / tag
     folder.mkdir(exist_ok=True)
     seeds = starts(spec, split)
     lock = folder / "settings.json"
-    identity = dict(specs=specs, split=spec[split])
-    if lock.exists() and read(lock) != identity:
-        raise ValueError("Trial settings changed")
-    write(lock, identity)
+    identity = trial_inputs(root, spec, cfg, specs, split, workers)
+    freeze_inputs(lock, identity, create=not any(folder.glob("*.npz")))
     with ProcessPoolExecutor(workers, mp_context=get_context("spawn")) as pool:
         list(pool.map(worker, [(root, cfg, folder, specs, seeds[i::workers]) for i in range(workers)]))
+    freeze_inputs(lock, trial_inputs(root, spec, cfg, specs, split, workers), create=False)
     result = {}
     for name, _, _, mode, fits in specs:
         out = {}
@@ -140,13 +201,16 @@ def validate(root, tag, specs, workers, split="validation"):
             hits = alarms = plans = detected = 0
             for seed in seeds:
                 for fit in fits:
-                    with np.load(folder / f"{name}-{fit}-{seed}-{int(pulse)}.npz") as r:
-                        hits += int(r["success"])
-                        plans += int(r["calls"])
-                        if "alarm" in r:
-                            k = int(r["k"])+1
-                            detected += int(r["alarm"][k:k+4].any())
-                            alarms += int(r["alarm"].sum())
+                    r = read_record(folder / f"{name}-{fit}-{seed}-{int(pulse)}.npz", lock)
+                    expected = (fit, seed, "pulse" if pulse else "clean", name)
+                    validate_trace(r, cfg["simulation"], force_n=cfg["experiment"]["force_n"],
+                                   expected=expected, mode=mode)
+                    hits += int(r["success"])
+                    plans += int(r["calls"])
+                    if "alarm" in r:
+                        k = int(r["k"])+1
+                        detected += int(r["alarm"][k:k+4].any())
+                        alarms += int(r["alarm"].sum())
             out["pulse" if pulse else "clean"] = dict(holds=hits, n=len(seeds)*len(fits),
                                                        alarms=alarms, plans=plans, detected=detected)
         result[name] = out

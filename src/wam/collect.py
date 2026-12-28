@@ -9,6 +9,7 @@ from .config import load
 from .disturbances import CONDITIONS, Event
 from .expert import Expert
 from .simulator import Fetch
+from .traces import held
 
 
 def rollout(env, cfg, seed, kind):
@@ -43,8 +44,7 @@ def rollout(env, cfg, seed, kind):
         env.step(action)
     blocks = np.array(blocks)
     distance = np.linalg.norm(blocks[:, :2] - env.goal, axis=1)
-    on_table = np.all(abs(blocks[:, :2] - [1.30, .75]) <= [.25, .35]) and np.all(blocks[:, 2] > .39)
-    success = valid and on_table and np.all(distance[-task["hold"]:] <= task["tolerance"])
+    success = valid and held(blocks, env.goal, task)
     result = dict(seed=seed, kind=kind, k=event.k, delta=event.delta, valid=valid,
                   success=bool(success), distance=distance, goal=env.goal, block=blocks,
                   grip=np.array(grips), intended=np.array(intended), applied=np.array(applied),

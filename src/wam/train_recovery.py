@@ -10,6 +10,7 @@ import torch
 
 from .adaptive_setup import load_models, read, starts, write
 from .policy import demonstrations, features, fingerprint, imitation, targets
+from .experiment import freeze_inputs, read_record
 from .recovery_data import handoff, source_config
 from .train_policy import runtime
 
@@ -103,6 +104,11 @@ def train(root, device, continued=False):
     cfg = read(root / "manifest.json")
     if cfg != source_config(root):
         raise ValueError("Collection settings changed")
+    lock = root/"collection-lock.json"
+    freeze_inputs(lock, dict(manifest=fingerprint(root/"manifest.json")), create=False)
+    for split in ("train", "holdout"):
+        for seed in starts(cfg["experiment"], split):
+            read_record(root/split/f"{seed}.npz", lock)
     summary = read(root / "collection.json")
     info = runtime(device == "cpu")
     bases, _ = load_models(cfg, device)

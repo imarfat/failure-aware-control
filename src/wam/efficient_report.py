@@ -1,51 +1,20 @@
 """Matched closed-loop scores and one-thread timing for residual replanning."""
 import argparse
-import csv
 from pathlib import Path
 
 import numpy as np
 
 from .adaptive_latency import bench
-from .adaptive_metrics import BASELINES, episode, matched, paired, summarize
+from .adaptive_metrics import BASELINES, recorded_rows, paired, summarize
 from .adaptive_setup import read, starts, write
-from .adaptive_trials import filename
+from .adaptive_trials import freeze
 from .efficient_setup import CELLS, REFERENCE
 from .efficient_trials import build, check_run
-from .policy import fingerprint
 from .policy_rollout import CONDITIONS
 
 NAMES = (*BASELINES, *REFERENCE, *CELLS)
 PAIRS = (("Error-only", "Adaptive"), ("Single", "Dense"), ("Sparse", "Dense"),
          *(("Combined", name) for name in NAMES if name != "Combined"))
-
-
-def collect(root, cfg):
-    rows = []
-    for seed in starts(cfg, "test"):
-        for kind in CONDITIONS:
-            event = None
-            for fit in cfg["fits"]:
-                for name in NAMES:
-                    path = root / "test" / filename(fit, seed, kind, name)
-                    with np.load(path, allow_pickle=False) as d:
-                        row = episode(d, cfg["simulation"], name)
-                        identity = (row["fit"], row["seed"], row["kind"], row["method"])
-                        if identity != (fit, seed, kind, name):
-                            raise ValueError(f"Incorrect trial in {path}")
-                        signature = (row["k"], *d["delta"], *d["goal"], *d["block"][0])
-                        if event is not None and signature != event:
-                            raise ValueError(f"Mismatched reset or disturbance in {path}")
-                        event = signature
-                        if name in CELLS and row["alarms"] != row["error"]:
-                            raise ValueError("Unexpected non-residual interruption")
-                        rows.append(row)
-    excluded = matched(rows)
-    with (root / "episodes.csv").open("w", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=list(dict.fromkeys(
-            k for r in rows for k in r if k != "timing")), extrasaction="ignore")
-        writer.writeheader()
-        writer.writerows(rows)
-    return rows, excluded
 
 
 def scores(rows, cfg, decision):
@@ -76,11 +45,11 @@ def scores(rows, cfg, decision):
 
 def report(root):
     cfg = check_run(root)
-    decision, lock = read(root / "decision.json"), read(root / "test.json")
-    for key in ("manifest", "decision"):
-        if fingerprint(root / f"{key}.json") != lock[key]:
-            raise ValueError("Test configuration changed")
-    rows, excluded = collect(root, cfg)
+    lock = read(root/"test.json")
+    _, decision = freeze(root, lock["workers"], create=False)
+    rows, excluded = recorded_rows(root, cfg, NAMES)
+    if any(r["alarms"] != r["error"] for r in rows if r["method"] in CELLS):
+        raise ValueError("Unexpected non-residual interruption")
     results = scores(rows, cfg, decision)
     results.update(excluded_shift_seeds=excluded, fits=cfg["fits"], test=cfg["test"],
                    workers=lock["workers"], threshold=decision["threshold"], trials=len(rows))

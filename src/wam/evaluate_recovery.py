@@ -13,7 +13,10 @@ from .adaptive_metrics import detection, median, paired, recovery
 from .adaptive_setup import load_models, read, starts, write
 from .adaptive_trials import filename
 from .policy import Controller, fingerprint
-from .recovery_data import Push, dense, execute, save, source_config
+from .recovery_data import Push, dense, execute, source_config
+from .config import load
+from .experiment import freeze_inputs, read_record, save_record
+from .traces import validate_trace
 from .train_policy import runtime
 
 MODES = ("Dense", "Every-4", "Continuous")
@@ -60,21 +63,23 @@ def trials(args):
                     offset = (seed + fit + int(pulse)) % len(NAMES)
                     for name in NAMES[offset:] + NAMES[:offset]:
                         path = folder / split / filename(fit, seed, kind, name)
+                        lock = folder/f"{split}-lock.json"
                         if path.exists():
+                            read_record(path, lock)
                             continue
                         row = execute(env, cfg, controls[name], seed, pulse)
-                        save(path, **row, fit=fit, method=name)
+                        save_record(path, lock, **row, fit=fit, method=name)
             if i % 4 == 0:
                 print("Recorded reset", seed, flush=True)
 
 
-def score(d, task):
+def score(d, task, disturbance=None, force_n=50.):
+    sim = dict(task=task, disturbance=disturbance or load()["disturbance"])
+    validate_trace(d, sim, force_n=force_n)
     row = {key: d[key].item() for key in ("seed", "fit", "kind", "method", "success", "k",
            "calls", "encodes", "discarded", "final_mm", "contact", "lateral_mm")}
     k = row["k"]
     pulse = row["kind"] == "pulse"
-    if not d["valid"] or not np.isfinite(d["block"]).all():
-        raise ValueError("Invalid trial")
     row["recovery_ms"] = recovery(d["distance"], k+1, task) if pulse else None
     row["alarms"] = int(np.count_nonzero(d["alarm"])) if "alarm" in d else 0
     row["delay_ms"] = detection(d["alarm"], k+1, "pulse", 4) if pulse and "alarm" in d else None
@@ -107,29 +112,30 @@ def analyze(folder, cfg, split):
         for fit in cfg["fits"]:
             for name in NAMES:
                 for kind in ("clean", "pulse"):
-                    with np.load(folder / split / filename(fit, seed, kind, name)) as d:
-                        row = score(d, cfg["simulation"]["task"])
-                        if (row["fit"], row["seed"], row["kind"], row["method"]) != (fit, seed, kind, name):
-                            raise ValueError("Trace identity changed")
-                        k = row["k"]
-                        key = (k, *d["goal"], *d["block"][0], *d["grip"][0])
-                        if signature is not None and key != signature:
-                            raise ValueError("Unmatched initial states")
-                        signature = key
-                        if kind == "clean":
-                            prefix = d["block"][:k+1]
-                            axis = d["goal"] - prefix[0,:2]
-                            if np.any(d["force"]):
-                                raise ValueError("Unexpected clean intervention")
-                        else:
-                            np.testing.assert_allclose(prefix, d["block"][:k+1], rtol=0, atol=1e-8)
-                            force = d["force"]
-                            if not np.isclose(np.linalg.norm(force), cfg["experiment"]["force_n"]) or not np.isclose(force @ axis, 0.):
-                                raise ValueError("Incorrect lateral force")
-                            if fit == cfg["fits"][0] and name == NAMES[0]:
-                                reference = force
-                            np.testing.assert_array_equal(force, reference)
-                        rows.append(row)
+                    d = read_record(folder/split/filename(fit, seed, kind, name), folder/f"{split}-lock.json")
+                    row = score(d, cfg["simulation"]["task"], cfg["simulation"]["disturbance"],
+                              cfg["experiment"]["force_n"])
+                    if (row["fit"], row["seed"], row["kind"], row["method"]) != (fit, seed, kind, name):
+                        raise ValueError("Trace identity changed")
+                    k = row["k"]
+                    key = (k, *d["goal"], *d["block"][0], *d["grip"][0])
+                    if signature is not None and key != signature:
+                        raise ValueError("Unmatched initial states")
+                    signature = key
+                    if kind == "clean":
+                        prefix = d["block"][:k+1]
+                        axis = d["goal"] - prefix[0,:2]
+                        if np.any(d["force"]):
+                            raise ValueError("Unexpected clean intervention")
+                    else:
+                        np.testing.assert_allclose(prefix, d["block"][:k+1], rtol=0, atol=1e-8)
+                        force = d["force"]
+                        if not np.isclose(np.linalg.norm(force), cfg["experiment"]["force_n"]) or not np.isclose(force @ axis, 0.):
+                            raise ValueError("Incorrect lateral force")
+                        if fit == cfg["fits"][0] and name == NAMES[0]:
+                            reference = force
+                        np.testing.assert_array_equal(force, reference)
+                    rows.append(row)
     result = dict(episodes=len(rows), conditions={}, differences={})
     for kind in ("clean", "pulse"):
         data = {n: [r for r in rows if r["kind"] == kind and r["method"] == n] for n in NAMES}
@@ -165,14 +171,10 @@ def run(root, device, split, workers):
                                         for d in (folder, folder / "continued")):
         raise ValueError("Inputs differ from collection or training")
     if split == "test":
-        if read(folder / "pilot-lock.json") != inputs:
-            raise ValueError("Pilot used different checkpoints")
+        freeze_inputs(folder/"pilot-lock.json", inputs, create=False)
         inputs["pilot"] = fingerprint(folder / "pilot.json")
     lock = folder / f"{split}-lock.json"
-    if lock.exists() and read(lock) != inputs:
-        raise ValueError("Incompatible experiment lock")
-    if not lock.exists():
-        write(lock, inputs)
+    freeze_inputs(lock, inputs, create=not any((folder/split).glob("*.npz")))
     (folder / split).mkdir(exist_ok=True)
     seeds = starts(cfg["experiment"], split)
     with ProcessPoolExecutor(workers, mp_context=get_context("spawn")) as pool:

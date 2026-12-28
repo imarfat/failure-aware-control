@@ -23,9 +23,12 @@ if (not (folder/"summary.json").exists() or manifest["config"] != load()
     or (args["start"], args["count"], args["kinds"]) != (start, count, kinds)
     or {p.name for p in folder.glob("*.npz")} != expected):
     sys.exit(f"Incomplete or different collection. Move {folder} aside and retry.")
-with np.load(folder / min(expected)) as sample:
-    if not {"contact", "pixel", "rgb", "fovy"} <= set(sample.files):
-        sys.exit(f"Older data. Move {folder} aside and retry.")
+for filename in sorted(expected):
+    with np.load(folder / filename) as sample:
+        if (not {"contact", "pixel", "rgb", "fovy"} <= set(sample.files)
+                or filename != f"{int(sample['seed']):06d}-{sample['kind']}.npz"
+                or sample["rgb"].shape != (manifest["config"]["task"]["horizon"] + 1, 64, 64, 3)):
+            sys.exit(f"Invalid demonstration {folder / filename}. Use a fresh directory.")
 print("Reusing", folder)
 PY
     else

@@ -154,8 +154,11 @@ def test_skipped_frames_saved_without_pickle_and_scored(tmp_path, monkeypatch):
                 timing=np.zeros((8, 4)), final_mm=0.)
     monkeypatch.setattr("wam.adaptive_trials.rollout", lambda *args, **kwargs: data)
     case = (42, 10100, "shift", "Combined")
-    record(None, cfg, tmp_path, *case, ctl)
-    with np.load(tmp_path / filename(*case), allow_pickle=False) as d:
+    (tmp_path/"test.json").write_text("{}")
+    out = tmp_path/"test"
+    out.mkdir()
+    record(None, cfg, out, *case, ctl)
+    with np.load(out / filename(*case), allow_pickle=False) as d:
         assert np.isnan(d["error_mm"][3]) and np.isnan(d["spread_mm"]).all()
         row = episode(d, cfg["simulation"], "Combined")
     assert row["alarms"] == row["error"] == 1

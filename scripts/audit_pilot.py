@@ -19,13 +19,14 @@ def audit(directory):
         for kind in kinds:
             with np.load(directory / f"{seed:06d}-{kind}.npz") as episode:
                 a = dict(episode)
-            assert a["seed"] == seed and a["kind"] == kind
+            if a["seed"] != seed or a["kind"] != kind:
+                raise ValueError("Unexpected trial identity")
             k = int(a["k"])
             if kind == "clean":
                 reference = a
-            assert k == reference["k"]
-            assert a["rgb"].shape == (task["horizon"] + 1, 64, 64, 3)
-            assert a["rgb"].dtype == np.uint8
+            if (k != reference["k"] or a["rgb"].shape != (task["horizon"] + 1, 64, 64, 3)
+                    or a["rgb"].dtype != np.uint8):
+                raise ValueError("Mismatched schedule or camera recording")
             np.testing.assert_array_equal(a["goal"], reference["goal"])
             np.testing.assert_array_equal(a["rgb"][:k], reference["rgb"][:k])
             if kind == "occlusion":
@@ -36,14 +37,16 @@ def audit(directory):
                 difference = a["block"][k, :2] - reference["block"][k, :2]
                 np.testing.assert_allclose(np.linalg.norm(difference), dist["shift"])
             if kind == "loss":
-                assert not a["applied"][k:k + dist["duration"]].any()
+                if a["applied"][k:k + dist["duration"]].any():
+                    raise ValueError("Command loss missing")
                 effective += int(np.any(a["applied"] != a["intended"]))
             error = np.linalg.norm(a["block"][:, :2] - a["goal"], axis=1)
             np.testing.assert_allclose(error, a["distance"])
             table = np.all(abs(a["block"][:, :2] - [1.30, .75]) <= [.25, .35])
             held = np.all(error[-task["hold"]:] <= task["tolerance"])
             passed = a["valid"] and table and np.min(a["block"][:, 2]) > .39 and held
-            assert passed == a["success"]
+            if passed != a["success"]:
+                raise ValueError("Incorrect recorded success")
             rows[kind].append((bool(passed), bool(a["valid"]), error[-1] * 1000))
     result = {}
     for kind, values in rows.items():

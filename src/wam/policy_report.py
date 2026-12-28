@@ -7,6 +7,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
+from .adaptive_metrics import recovery
 from .replay import replay
 
 
@@ -84,11 +85,9 @@ def diagnostics(root, cfg):
                     seen += any(t % stride in (0, stride - 1) for t in range(k, k + duration))
                 if r["kind"] == "shift":
                     shifts += 1
-                    hits = rec["distance"][k:] <= task["tolerance"]
-                    for j in range(len(hits) - task["hold"] + 1):
-                        if hits[j:j + task["hold"]].all():
-                            recoveries.append(j * 40)
-                            break
+                    delay = recovery(rec["distance"], k, task)
+                    if delay is not None:
+                        recoveries.append(delay)
         t = np.concatenate(ticks)
         stats[method] = dict(shift_trials=shifts, no_recovery=shifts - len(recoveries),
                              median_recovery_ms=np.median(recoveries) if recoveries else None,

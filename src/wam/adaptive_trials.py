@@ -7,7 +7,9 @@ from pathlib import Path
 import numpy as np
 
 from .adaptive import Tick
-from .adaptive_setup import check_splits, load_models, methods, read, starts, write
+from .adaptive_setup import check_splits, load_models, methods, read, starts
+from .experiment import freeze_inputs, read_record, save_record
+from .traces import validate_trace
 from .policy import fingerprint
 from .policy_rollout import CONDITIONS, rollout
 from .simulator import Fetch
@@ -18,25 +20,24 @@ def filename(fit, seed, kind, name):
     return f"{fit}-{seed}-{kind}-{name}.npz"
 
 
-def freeze(root, workers):
+def freeze(root, workers, *, create=True):
     cfg = read(root / "manifest.json")
     check_splits(cfg)
     decision = read(root / "decision.json")
     identity = dict(manifest=fingerprint(root / "manifest.json"),
                     decision=fingerprint(root / "decision.json"), workers=workers)
     lock = root / "test.json"
-    if lock.exists():
-        if read(lock) != identity:
-            raise ValueError("Test configuration changed. Use a separate run.")
-    else:
-        write(lock, identity)
-    (root / "test").mkdir(exist_ok=True)
+    freeze_inputs(lock, identity, create=create and not (root/"test").exists())
+    if create:
+        (root / "test").mkdir(exist_ok=True)
     return cfg, decision
 
 
 def record(env, cfg, out, fit, seed, kind, name, ctl):
     path = out / filename(fit, seed, kind, name)
+    lock = out.parent/"test.json"
     if path.exists():
+        validate_trace(read_record(path, lock), cfg["simulation"], expected=(fit, seed, kind, name))
         return
     row = rollout(env, cfg["simulation"], ctl, seed, kind, record=True)
     if hasattr(ctl, "ticks"):
@@ -46,9 +47,7 @@ def record(env, cfg, out, fit, seed, kind, name, ctl):
                 values = [getattr(t, key) for t in ctl.ticks]
                 row[key] = np.asarray(values, dtype=float if None in values else None)
         row["dropped"] = np.asarray([t.discarded for t in ctl.ticks])
-    tmp = path.with_suffix(".partial.npz")
-    np.savez_compressed(tmp, **row, fit=fit, method=name)
-    tmp.replace(path)
+    save_record(path, lock, **row, fit=fit, method=name)
 
 
 def reference_controls(cfg, decision, device):

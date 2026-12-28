@@ -90,12 +90,8 @@ def test_correction_uses_context_frame_and_only_expert_labels(tmp_path):
         corrections(tmp_path, cfg, "train", encoder, "cpu")
 
 
-def test_pulse_scoring_starts_at_first_affected_observation():
-    data = {k: np.asarray(v) for k, v in dict(
-        seed=1, fit=42, kind="pulse", method="Base-Dense", success=True, k=2, calls=3,
-        encodes=9, discarded=4, final_mm=0., contact=False, lateral_mm=23., valid=True,
-        block=np.zeros((10, 3)), distance=np.zeros(10), alarm=[0, 0, 1, 0, 1, 0, 0, 0, 0]).items()}
-    row = score(data, load()["task"])
+def test_pulse_scoring_starts_at_first_affected_observation(pulse_trace):
+    row = score(pulse_trace, load()["task"])
     assert row["recovery_ms"] == 0
     assert row["delay_ms"] == 40
 

@@ -5,6 +5,7 @@ import numpy as np
 import torch
 
 from .disturbances import Event
+from .traces import held
 
 CONDITIONS = ("clean", "shift", "loss", "occlusion")
 
@@ -50,8 +51,7 @@ def rollout(env, cfg, controller, seed, kind, record=False):
         timing.append([sent - ready, rendered - render_start, end - stepping, end - begin])
     blocks = np.array(blocks)
     distance = np.linalg.norm(blocks[:, :2] - env.goal, axis=1)
-    on_table = np.all(abs(blocks[:, :2] - [1.30, .75]) <= [.25, .35]) and np.all(blocks[:, 2] > .39)
-    success = valid and on_table and np.all(distance[-task["hold"]:] <= task["tolerance"])
+    success = valid and held(blocks, env.goal, task)
     result = dict(seed=seed, kind=kind, valid=bool(valid), success=bool(success),
                   final_mm=float(distance[-1] * 1000), calls=controller.calls,
                   encodes=controller.encodes, k=event.k, contact=bool(at_contact),

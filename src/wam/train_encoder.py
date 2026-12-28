@@ -50,7 +50,6 @@ def main():
     parser.add_argument("--config", default="configs/fetch.toml")
     for option in ("train", "validation", "out"):
         parser.add_argument("--" + option, type=Path, required=True)
-    parser.add_argument("--require-cuda", action="store_true", help="CUDA is always required")
     args = parser.parse_args()
     cfg = load(args.config)["training"]
     os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
