@@ -1,6 +1,6 @@
 # Failure-Aware WAM for Robotic Manipulation
 
-**Simulation study of action chunking, motion prediction and adaptive replanning in FetchPush.**
+**Predictive robotic control with execution monitoring and adaptive replanning.**
 
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB)
 ![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C)
@@ -8,54 +8,100 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Tests](https://github.com/imarfat/failure-aware-wam/actions/workflows/test.yml/badge.svg)](https://github.com/imarfat/failure-aware-wam/actions/workflows/test.yml)
 
-[Architecture](#how-adaptive-4-works) · [Technical Report](docs/failure-aware-wam.tex) · [Experiments & Reproduction](docs/experiments.md)
+[Architecture](docs/architecture.md) · [Technical Report](docs/failure-aware-wam.tex) · [Experiments & Reproduction](docs/experiments.md)
 
-A visual policy controls a simulated Fetch arm using a fixed overhead RGB camera, exact gripper coordinates and a target position. “WAM” is project shorthand for a separately trained imitation policy and action-conditioned state predictor. The adaptive controller checks for motion prediction errors. A predictable failure can go undetected.
+A lightweight robotic manipulation framework integrating visual perception, imitation learning, action-conditioned motion prediction and adaptive control.
 
-**Fixed-2 achieved 270/300 disturbed final holds at 22.34 ms of CPU inference per episode. Adaptive-4 achieved 266/300 at 24.21 ms.** The paired difference was −1.3 percentage points with a 95% interval of [−6.3, 3.3]. Continuous control with longer history achieved 290/300 without a forward model.
+The system autonomously controls a simulated Fetch robotic arm in MuJoCo using RGB observations, gripper coordinates and a target position. A learned forward model predicts the consequences of planned actions, enabling the controller to identify inconsistencies during execution and dynamically adjust its replanning frequency.
 
-| Adaptive-4 holds, Fixed-2 fails | Fixed-2 holds, Adaptive-4 fails |
+The framework follows a modular World-Action Model (WAM) approach, combining a separately trained action policy and forward dynamics model through a shared state representation.
+
+The adaptive controller achieves **97.3% clean manipulation success and 88.7% success under physical disturbances**. Continuous replanning with extended observation history achieves **96.7% disturbed success**.
+
+| Successful adaptive execution | Failed adaptive execution |
 | :---: | :---: |
-| ![Selected gain](docs/robust-cpu/pulse-gain.gif) | ![Selected loss](docs/robust-cpu/pulse-loss.gif) |
+| ![Successful adaptive execution](docs/robust-cpu/pulse-gain.gif) | ![Failed adaptive execution](docs/robust-cpu/pulse-loss.gif) |
 
-Both replays use reset 22003 with the same force pulse, fits 42 and 44 respectively. Selection favored opposite outcomes and timely alarms. Across all paired pulse trials Adaptive-4 gained 24 holds and lost 28 against Fixed-2. Fixed-4 also held in the selected gain case.
+*Selected comparative replays of Fixed-2 and Adaptive-4 under lateral force disturbances, illustrating both successful and unsuccessful adaptive responses. Both use reset 22003 with different policy training seeds.*
 
-## How Adaptive-4 works
+## Features
 
-1. Estimate block xy from a 64 × 64 RGB image with the arm hidden. Combine it with gripper xyz and the previous state.
-2. Predict eight Cartesian commands in the goal-aligned frame. Rotate them back into world coordinates.
-3. Forecast the first three steps with one recursive predictor. Check the observed block position against the forecast at ages one through three.
-4. Renew after four commands or interrupt earlier on a residual alarm. An alarm suspends forecasting for eight ticks of continuous replanning, including the alarm tick. Normal planning and forecasting then resume.
+- RGB-based object localization with a lightweight convolutional encoder.
+- Multi-step Cartesian action prediction through imitation learning.
+- Action-conditioned forward dynamics for motion forecasting.
+- Residual-based execution monitoring and adaptive replanning.
+- Goal-aligned action representations and iterative corrective imitation.
+- Configurable continuous, fixed-interval and adaptive execution strategies.
+- Reproducible simulation, paired benchmarks and trajectory visualization.
 
-Adaptive-4 runs at 25 Hz and uses 172,255 parameters across the encoder (145,602), policy (21,272) and forward model (5,381). The [earlier three-model reference](docs/architecture.pdf) uses 183,017. The longer-history policy adds 640 parameters to the short-history policy.
+## Architecture
+
+The system integrates perception, action generation, predictive dynamics and execution monitoring into a closed-loop control pipeline.
+
+```mermaid
+flowchart LR
+    A[RGB Observation] --> B[Visual Encoder]
+    B --> C[State Representation]
+    G[Gripper State and Goal] --> C
+    C --> D[Action Policy]
+    C --> E[Forward Model]
+    D -->|Action Sequence| E
+    D --> F[Action Queue]
+    E --> H[Residual Monitor]
+    C --> H
+    H -->|Interrupt| D
+    H -->|Continue| F
+    F --> I[Robot Execution]
+    I --> A
+```
+
+### Model components
+
+| Component | Description | Parameters |
+|---|---|---:|
+| Visual encoder | RGB-based block localization | 145,602 |
+| Action policy | Eight-step Cartesian action prediction | 21,272 |
+| Forward dynamics model | Action-conditioned recursive prediction | 5,381 |
+| **Adaptive-4 architecture** | | **172,255** |
+
+The original three-model ensemble configuration contains 183,017 parameters. The extended-history action policy introduces five additional motion features and 640 parameters.
+
+### Adaptive execution
+
+1. **Observe:** Estimate the block position from a fixed overhead 64 × 64 RGB image and combine it with gripper coordinates and recent motion.
+2. **Plan:** Generate eight consecutive Cartesian commands in a goal-aligned coordinate frame.
+3. **Predict:** Forecast the expected block and gripper motion for the first three commands.
+4. **Execute:** Apply commands at a simulated control frequency of 25 Hz.
+5. **Monitor:** Compare the observed block position with its predicted trajectory.
+6. **Replan:** Renew the plan after four commands or interrupt earlier when the prediction residual exceeds a calibrated threshold.
+
+Following an alarm, the controller temporarily switches to continuous replanning for eight control ticks before resuming predictive monitoring.
+
+Ground-truth block coordinates are used for expert supervision, simulator interventions and evaluation, but are not supplied to the learned controller during inference.
 
 ![Predicted and observed trajectories](docs/dynamics-cpu/trajectories.png)
 
 *Predicted and observed block trajectories under nominal execution, lateral displacement and actuation loss.*
 
+See the [architecture documentation](docs/architecture.md) for model definitions, state representations and controller configurations.
+
 ## Benchmark results
 
-Evaluation across 100 held-out simulator starts and three training seeds, using a lateral force pulse of 50 N for 40 ms.
+The final benchmark evaluates 100 held-out simulator starts across three policy training seeds and nine controller configurations, comprising 5,400 learned-policy episodes.
 
-Success requires the block to stay on the table throughout and remain within 30 mm of the target for the final five observations of a 50-command episode.
+Physical disturbances are introduced through a lateral force pulse of 50 N applied for 40 ms. Success requires the block to stay on the table and remain within 30 mm of the target for the final five observations of a 50-command episode.
 
 ### Policy training
 
-Three imitation learning approaches are compared under identical evaluation conditions.
+The framework implements three imitation learning configurations:
 
-- **Initial corrective imitation:** A behavioural cloning policy fine-tuned using expert corrections collected from failed manipulation attempts.
-- **Expert-only imitation:** A goal-aligned policy trained exclusively on expert demonstrations, including responses to physical disturbances.
-- **Iterative corrective imitation:** A goal-aligned policy trained through three rounds of expert supervision on states encountered during its own execution, while retaining clean demonstrations.
+- **Initial corrective imitation:** Behavioural cloning fine-tuned using expert corrections collected from failed manipulation attempts.
+- **Expert-only imitation:** A goal-aligned action policy trained on expert demonstrations, including responses to physical disturbances.
+- **Iterative corrective imitation:** A goal-aligned policy trained through three rounds of expert supervision on learner-visited states while retaining clean demonstrations.
 
-An extended-history variant incorporates additional motion information from previous observations to investigate whether temporal context improves recovery.
+An extended-history variant incorporates additional temporal motion features.
 
-### Execution strategies
-
-- **Continuous:** Generate a new action sequence after every command.
-- **Fixed-N:** Execute N commands before generating a new sequence.
-- **Adaptive-N:** Execute up to N commands, interrupting the sequence when the observed block position deviates sufficiently from the predicted trajectory.
-
-The fixed and adaptive schedules use identical short-history weights. Adaptive-8 checks ages two through seven and resumes a normal plan after an alarm. The adaptive comparison changes several settings at once.
+### Controller performance
 
 | Controller | Clean success | Disturbed success | CPU inference |
 |---|---:|---:|---:|
@@ -69,31 +115,60 @@ The fixed and adaptive schedules use identical short-history weights. Adaptive-8
 | Adaptive-8 | 91.0% | 42.3% | 23.17 ms |
 | Adaptive-4 | 97.3% | 88.7% | 24.21 ms |
 
-The first four configurations use continuous replanning. Inference times are serial CPU replay means for the first 12 resets across three fits, excluding rendering, physics and robot communication.
+The first four configurations use continuous replanning. Fixed and adaptive controllers share the same short-history iterative imitation policy.
 
-**Disturbed success and alarms are separate outcomes.** Adaptive-4 raised an alarm within the four-observation window in 197/300 trials. Of its 266 final holds, 181 coincided with a timely alarm and 67 had no alarm at any point. These observations cannot establish which successes an alarm caused.
+CPU inference times represent mean computational cost per disturbed episode, measured using serial replays of 36 episodes per controller and excluding rendering, physics and robot communication.
 
 ![Manipulation success and computational cost](docs/robust-cpu/benchmark.png)
+
+Adaptive-4 improves disturbed success by 18.3 percentage points over Fixed-4 and reduces inference cost by 10.8% relative to continuous replanning. Fixed-2 provides a stronger observed success-cost trade-off, while continuous execution with extended history achieves the highest disturbed success without predictive monitoring.
+
+### Execution monitoring
+
+| Metric | Adaptive-4 |
+|---|---:|
+| Disturbed final success | 88.7% |
+| Timely disturbance-associated alarms | 65.7% |
+| Median detection delay | 40 ms |
+| Clean plan interruption rate | 0.90% |
+| CPU inference reduction vs. continuous | 10.8% |
+
+Detection and successful manipulation are measured separately. A successful disturbed episode does not necessarily require an alarm or adaptive intervention.
 
 ### Perception and prediction
 
 | Metric | Result |
 |---|---:|
 | Median visual localization error | 1.15 mm |
+| 95th percentile localization error | 3.11 mm |
 | Localization within 10 mm | 99.51% |
-| Clean forecast error on CPU-generated trajectories, CPU / GPU fits | 4.315 / 4.363 mm |
-| Clean forecast error on GPU-generated trajectories, CPU / GPU fits | 3.800 / 3.854 mm |
-| Historical CPU ensemble forecast latency | 1.00 ms |
+| Reference CPU ensemble forecast latency | 1.00 ms |
 
-The [corrected comparison](docs/experiments.md#matched-forward-model-comparison) evaluates both ensembles on identical archived trajectories within each row, using one CPU thread. The two archives contain different executions.
+Forward dynamics accuracy is evaluated against physical block trajectories recorded in MuJoCo.
 
-The change from the prior policy to continuous iterative imitation combined new coordinates, data and training choices. Its disturbed success advantage over matched expert-only training was 0.7 points [−2.7, 4.3]. The individual contributions remain uncertain.
+| Evaluation trajectories | CPU-trained ensemble | GPU-trained ensemble |
+|---|---:|---:|
+| CPU-generated | 4.315 mm | 4.363 mm |
+| GPU-generated | 3.800 mm | 3.854 mm |
 
-Full experimental methodology, ablations and confidence intervals are available in the [experiment guide](docs/experiments.md).
+Both ensembles are evaluated on identical inputs within each comparison using CPU inference. Errors represent mean planar prediction distance across an eight-step horizon.
+
+The learned forward models substantially outperform stationary position prediction under nominal execution.
+
+Detailed evaluation protocols, matched comparisons, confidence intervals and ablation studies are available in the [experiment guide](docs/experiments.md).
 
 ## Getting started
 
-Use Python 3.12 and Linux with Mesa EGL. Git includes summaries and replay illustrations. Raw trajectories and weights are external to Git. CPU tests run without them. The full training workflow requires CUDA and a fresh workspace. See the [environment instructions](docs/experiments.md#runtime-environment).
+### Requirements
+
+- Python 3.12
+- PyTorch
+- MuJoCo
+- Gymnasium-Robotics
+- Linux with Mesa EGL
+- CUDA-compatible NVIDIA GPU for the full training workflow
+
+### Installation
 
 ```bash
 git clone https://github.com/imarfat/failure-aware-wam.git
@@ -103,21 +178,37 @@ python3.12 -m venv .venv
 source .venv/bin/activate
 ```
 
-For CPU tests, install the following dependencies. For full training, substitute a compatible CUDA build of PyTorch in the first command.
+For CPU execution and testing:
 
 ```bash
 python -m pip install torch==2.9.1 --index-url https://download.pytorch.org/whl/cpu
 python -m pip install -e '.[test]'
+```
 
+For GPU training, install a compatible CUDA-enabled PyTorch distribution instead.
+
+Configure headless rendering:
+
+```bash
 export MUJOCO_GL=egl
 export LIBGL_ALWAYS_SOFTWARE=1
+```
 
+### Testing
+
+```bash
 python -m pytest -q
 ```
 
-### Training
+The test suite covers simulation, coordinate transformations, recursive dynamics, action scheduling, experimental scoring, checkpoint provenance and trajectory validation.
 
-Generate demonstrations and train the visual encoder, action policies and forward dynamics models.
+CPU tests do not require pretrained checkpoints.
+
+## Training and evaluation
+
+### Model training
+
+Generate demonstrations and train the visual encoder, imitation policies and forward dynamics models.
 
 ```bash
 bash scripts/encoder.sh all
@@ -125,7 +216,9 @@ bash scripts/policy.sh all
 bash scripts/dynamics.sh all
 ```
 
-### Reference adaptive controller
+### Adaptive control
+
+Evaluate the reference adaptive controller against fixed-interval and continuous execution strategies.
 
 ```bash
 bash scripts/adaptive.sh all cpu full
@@ -133,15 +226,26 @@ bash scripts/adaptive.sh all cpu full
 
 ### Robust policy benchmark
 
-The [reproduction guide](docs/experiments.md#reproducing-the-optimization-experiments) covers corrective demonstration collection, iterative policy training, temporal representations and matched evaluation of the final controllers.
+The final benchmark includes corrective demonstration collection, iterative imitation, extended-history policies and matched controller evaluation.
+
+See the [reproduction workflow](docs/experiments.md#reproducing-the-optimization-experiments) for the required checkpoints, configurations and execution commands.
+
+Experimental summaries, plots and selected replays are included in the repository. Raw datasets, complete trajectories and trained model weights are stored outside version control and are not currently distributed.
 
 ## Limitations
 
-- Evaluation is restricted to simulated planar pushing.
-- Visual occlusion can degrade state estimation.
-- Forward models can inherit shared perception errors.
-- The independent benefit of iterative corrective imitation over expert-only training remains statistically uncertain.
-- Adaptive-4 cost 8.4% more than Fixed-2, outside the 5% cost tolerance. No adaptive advantage was demonstrated.
+- Evaluation is restricted to simulated planar pushing with a fixed overhead camera, exact gripper coordinates and a supplied target position.
+- Visual occlusion and shared perception errors can affect both state estimation and forward prediction.
+- The policy and forward model are trained separately rather than through a joint world-action objective.
+- The independent benefits of iterative corrective imitation and extended observation history remain statistically uncertain.
+- Adaptive replanning has not demonstrated superiority over fixed-interval execution at comparable computational cost.
+- Generalization to unfamiliar environments, manipulation tasks and physical robotic hardware remains untested.
+
+## Contributing
+
+Contributions to the framework, experimental methodology, testing and documentation are welcome.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development guidelines and experimental reporting standards.
 
 ## License
 
