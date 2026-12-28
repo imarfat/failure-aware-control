@@ -88,7 +88,7 @@ def summarize(d):
 def latency(models, z, a, cfg):
     """Measure forecast generation with device-resident inputs and outputs."""
     cuda = z.is_cuda
-    stats = {}
+    stats, raw = {}, {}
     for label, fn in (("single", models[0]), ("ensemble", lambda x, y: ensemble(models, x, y))):
         samples = []
         for i in range(cfg["warmup"] + cfg["repetitions"]):
@@ -102,9 +102,10 @@ def latency(models, z, a, cfg):
                 torch.cuda.synchronize()
             if i >= cfg["warmup"]:
                 samples.append((perf_counter_ns() - tic) / 1e6)
+        raw[label] = np.asarray(samples)
         stats[label] = dict(mean_ms=float(np.mean(samples)), median_ms=float(np.median(samples)),
                             p95_ms=float(np.percentile(samples, 95)), n=len(samples))
-    return stats
+    return stats, raw
 
 
 def save_rows(d, path):
@@ -120,17 +121,7 @@ def save_rows(d, path):
                                  *[x[i, j] for x in values.values()]])
 
 
-@torch.inference_mode()
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--run", type=Path, required=True)
-    parser.add_argument("--cpu-reference", action="store_true")
-    args = parser.parse_args()
-    root = args.run
-    device = runtime(args.cpu_reference)["device"]
-    cfg = json.loads((root / "run.json").read_text())
-    if device != cfg["runtime"]["device"]:
-        raise ValueError("Select the original training profile")
+def load_ensemble(root, cfg, device):
     verify_files(cfg)
     models = []
     for seed in cfg["seeds"]:
@@ -140,6 +131,24 @@ def main():
         model = ForwardModel()
         model.load_state_dict(ck["model"])
         models.append(model.to(device).eval())
+    return models
+
+
+@torch.inference_mode()
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--run", type=Path, required=True)
+    parser.add_argument("--cpu-reference", action="store_true")
+    args = parser.parse_args()
+    root = args.run
+    for name in ("results.json", "forecasts.npz", "forecasts.csv", "latency-ms.npz"):
+        if (root/name).exists():
+            parser.error(f"Refusing to overwrite {root/name}. Use a fresh run directory.")
+    device = runtime(args.cpu_reference)["device"]
+    cfg = json.loads((root / "run.json").read_text())
+    if device != cfg["runtime"]["device"]:
+        raise ValueError("Select the original training profile")
+    models = load_ensemble(root, cfg, device)
     with np.load(root / "trials.npz") as archive:
         d = dict(archive)
     z = torch.from_numpy(d["state"]).to(device)
@@ -151,7 +160,8 @@ def main():
              members=members.cpu().numpy(), oracle=oracle.cpu().numpy())
     groups = summarize(d)
     clean = torch.as_tensor(d["kind"] == "clean", device=device)
-    cost = latency(models, z[clean], a[clean], cfg["evaluation"])
+    cost, samples = latency(models, z[clean], a[clean], cfg["evaluation"])
+    np.savez_compressed(root / "latency-ms.npz", **samples)
     result = dict(runtime=cfg["runtime"], groups=groups, latency=cost,
                   excluded_shifts=json.loads((root / "invalid_shifts.json").read_text()))
     (root / "results.json").write_text(json.dumps(result, indent=2, allow_nan=False))

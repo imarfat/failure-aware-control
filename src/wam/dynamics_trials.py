@@ -111,6 +111,8 @@ def main():
     parser.add_argument("--run", type=Path, required=True)
     parser.add_argument("--cpu-reference", action="store_true")
     args = parser.parse_args()
+    if any((args.run/name).exists() for name in ("trials.npz", "invalid_shifts.json")):
+        parser.error("Archived trials exist. Use a fresh run directory.")
     cfg = json.loads((args.run / "run.json").read_text())
     device = runtime(args.cpu_reference)["device"]
     if device != cfg["runtime"]["device"]:
