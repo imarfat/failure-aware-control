@@ -1,6 +1,6 @@
-# The final FetchPush controller
+# Failure-Aware Predictive Control for Robotic Manipulation
 
-“WAM” is the repository's shorthand for a policy and an action-conditioned state predictor. Each network has its own objective. The controller monitors the policy's chosen plan. It never searches over candidate actions or optimizes a reward through the predictor. Only the adaptive schedules run a forward model. The [original ensemble diagram](architecture.pdf) describes the earlier reference design.
+The visual imitation policy proposes a single action sequence. A separately trained, action-conditioned world model predicts the resulting motion. The controller uses prediction residuals to decide when to replan. It never searches over candidate actions or optimizes a reward through the predictor. Only the adaptive schedules run a forward model. The [original ensemble diagram](architecture.pdf) describes the earlier reference design.
 
 ## Sparse Adaptive-4 at 25 Hz
 

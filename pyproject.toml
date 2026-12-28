@@ -3,9 +3,9 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "failure-aware-wam"
+name = "failure-aware-control"
 version = "0.1.0"
-description = "Seeded FetchPush demonstrations, visual imitation and action-conditioned motion prediction in MuJoCo"
+description = "Failure-Aware Predictive Control for Robotic Manipulation in MuJoCo with visual imitation learning, action-conditioned world modelling and residual-triggered adaptive replanning"
 requires-python = ">=3.12,<3.13"
 dependencies = [
   "gymnasium==1.4.0",
@@ -16,6 +16,9 @@ dependencies = [
   "torch>=2.9.1,<2.12",
   "matplotlib>=3.6,<4",
 ]
+
+[project.urls]
+Repository = "https://github.com/imarfat/failure-aware-control"
 
 [project.optional-dependencies]
 test = ["pytest>=7.4,<10"]

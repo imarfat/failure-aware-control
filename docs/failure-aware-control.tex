@@ -16,7 +16,7 @@
 \definecolor{Ink}{HTML}{4A4A4A}
 \definecolor{Blue}{HTML}{335A79}
 \hypersetup{colorlinks=true,linkcolor=Red,urlcolor=Red,citecolor=Red,
-  pdftitle={Visual Imitation and Predictive Replanning for Simulated Pushing}}
+  pdftitle={Failure-Aware Predictive Control for Robotic Manipulation}}
 \titleformat{\chapter}[hang]{\LARGE\sffamily\bfseries}
   {\textcolor{Red}{\thechapter.}}{0.6em}{}
 \titleformat{\subsection}[hang]
@@ -49,7 +49,7 @@
   left=9pt,right=9pt,top=5pt,bottom=7pt,toptitle=5pt,
   before skip=9pt,after skip=9pt,
   title={Example~\thetcbcounter{}.\enspace #1}}
-% Build with pdflatex twice, or latexmk -pdf failure-aware-wam.tex.
+% Build with pdflatex twice, or latexmk -pdf failure-aware-control.tex.
 \newcommand{\mm}{\,\mathrm{mm}}
 \newcommand{\ms}{\,\mathrm{ms}}
 \newcommand{\R}{\mathbb R}
@@ -62,11 +62,11 @@
 \vspace*{0.25\textheight}
 {\raggedright\sffamily
 {\fontsize{31}{36}\selectfont\bfseries
- Visual Imitation and Predictive Replanning for Simulated Pushing\par}
+ Failure-Aware Predictive Control for Robotic Manipulation\par}
 \vspace{1em}
 {\color{Red}\rule{48mm}{0.7pt}\par}
 \vspace{0.75em}
-{\Large Visual Tracking, Prediction of Block Motion and Recovery During Pushing\par}
+{\Large Visual Imitation Learning, Action-Conditioned World Modelling and Residual-Triggered Adaptive Replanning\par}
 }
 
 \end{titlepage}
@@ -170,7 +170,8 @@ observed history and \(Z^+\) the future representation, the chain rule gives
  p(A_s\mid h_s,g)\,p(Z^+\mid h_s,g,A_s).
 \]
 The imitation policy approximates the first factor by a single command
-sequence. Three deterministic forward models approximate the second.
+sequence. The reference ensemble uses three deterministic forward models
+to approximate the second factor. Sparse Adaptive-4 uses one.
 Given the physical state and the commands, changing the target marker
 alone leaves the block dynamics unchanged. The transition model therefore
 omits \(g\). A short observation history only approximates that state.
@@ -185,8 +186,8 @@ a displaced block can go unnoticed. The scripted demonstrator follows
 one approach convention, which motivates a deterministic policy
 with a sequence output.
 
-DreamZero models video and actions jointly using a pretrained video
-diffusion model \cite{dream}. V-JEPA~2 predicts in a learned representation
+DreamZero, a World-Action Model (WAM), models video and actions
+jointly using a pretrained video diffusion model \cite{dream}. V-JEPA~2 predicts in a learned representation
 and uses action conditioning for planning \cite{jepa}. La-JEPA couples
 future features and actions during training and can omit feature
 prediction at deployment \cite{la}. In the pushing task, the forecast
@@ -213,10 +214,10 @@ CheckVLA & Expected execution & Interrupt an inconsistent push\\
 \end{tabular}
 \end{center}
 
-Throughout this document, \emph{world-action model} refers to the
-combination of a policy and a forward model sharing a state representation.
-WAM is project shorthand. The policy produces a single action sequence.
-The predictor monitors that sequence without searching over alternatives.
+This framework uses predictive control with a separately trained
+imitation policy and action-conditioned world model. They share a state
+representation. The policy selects a single action sequence. Prediction
+residuals trigger replanning without a search over alternative sequences.
 Continuous and fixed schedules operate without a predictor.
 Separate training objectives allow the same policy to be evaluated
 under different interruption rules while its parameters remain fixed.

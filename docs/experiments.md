@@ -1,6 +1,6 @@
 # Experiments and Reproduction
 
-This guide documents evaluation of the failure-aware robotic manipulation system in FetchPush-v4. It covers the final learned policies and execution strategies, the evaluation protocol, component benchmarks, controller ablations, policy optimization and the commands required to reproduce them. Prediction accuracy and closed-loop manipulation success are reported separately.
+This guide documents evaluation of the predictive control framework in FetchPush-v4. It covers the final learned policies and execution strategies, the evaluation protocol, component benchmarks, controller ablations, policy optimization and the commands required to reproduce them. Prediction accuracy and closed-loop manipulation success are reported separately.
 
 The experiments use different reset partitions, fitted policies and intervention schedules. Compare methods within the same matched benchmark rather than interpreting results from different experiments as a single progression on one test set.
 
@@ -17,7 +17,7 @@ The original JSON summaries retain historical values. See the [corrected timing 
 | [Policy optimization](#policy-optimization) | [Recovery training](#recovery-aware-policy-training), [force trials](#force-pulse-results), [iterative imitation](#iterative-imitation) |
 | [Reproduction workflow](#reproduction-workflow) | [Environment](#runtime-environment), [demonstrations](#demonstration-generation), [encoder](#visual-encoder-training), [policies](#policy-training-and-evaluation), [dynamics](#forward-dynamics), [adaptive benchmark](#running-the-benchmark), [sparse benchmark](#reproducing-the-sparse-monitoring-experiment), [recovery benchmark](#reproducing-the-recovery-experiment), [robust benchmark](#reproducing-the-optimization-experiments) |
 
-See the [README](../README.md) for the system overview and the [technical report](failure-aware-wam.tex) for the mathematical formulation.
+See the [README](../README.md) for the system overview and the [technical report](failure-aware-control.tex) for the mathematical formulation.
 
 ## Robust policy results
 
@@ -142,7 +142,7 @@ Imitation and dynamics windows stay within a single episode and split at injecte
 | Three commands suppressed | 50/50 | 11.30 mm |
 | Three frames masked | 50/50 | 10.45 mm |
 
-In the shifted trial for seed 11, the last frame reached 25.68 mm. The previous four remained outside tolerance. For six command-loss trials the intended commands were already zero. Occlusion left all expert trajectories unchanged because the expert reads the true block coordinates. These checks do not measure learned recovery. See [audited results](pilot.json) and the [technical document](failure-aware-wam.tex).
+In the shifted trial for seed 11, the last frame reached 25.68 mm. The previous four remained outside tolerance. For six command-loss trials the intended commands were already zero. Occlusion left all expert trajectories unchanged because the expert reads the true block coordinates. These checks do not measure learned recovery. See [audited results](pilot.json) and the [technical document](failure-aware-control.tex).
 
 ### Encoder results
 

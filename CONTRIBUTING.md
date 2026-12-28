@@ -42,12 +42,12 @@ Detailed experimental procedures belong in the [experiment guide](docs/experimen
 
 Keep the [README](README.md) focused on system functionality, principal results and usage.
 
-The [technical report](docs/failure-aware-wam.tex) should remain consistent with the implemented mathematical formulation and evaluation protocols.
+The [technical report](docs/failure-aware-control.tex) should remain consistent with the implemented mathematical formulation and evaluation protocols.
 
 Build the report using:
 
 ```bash
-latexmk -pdf -cd docs/failure-aware-wam.tex
+latexmk -pdf -cd docs/failure-aware-control.tex
 ```
 
 Verify numerical claims, figures and documentation links before submitting changes.

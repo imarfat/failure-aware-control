@@ -1,4 +1,4 @@
-# Failure-Aware WAM for Robotic Manipulation
+# Failure-Aware Predictive Control
 
 **Predictive robotic control with execution monitoring and adaptive replanning.**
 
@@ -6,11 +6,11 @@
 ![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C)
 ![MuJoCo](https://img.shields.io/badge/Simulation-MuJoCo-4285F4)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Tests](https://github.com/imarfat/failure-aware-wam/actions/workflows/test.yml/badge.svg)](https://github.com/imarfat/failure-aware-wam/actions/workflows/test.yml)
+[![Tests](https://github.com/imarfat/failure-aware-control/actions/workflows/test.yml/badge.svg)](https://github.com/imarfat/failure-aware-control/actions/workflows/test.yml)
 
-[Architecture](docs/architecture.md) · [Technical Report](docs/failure-aware-wam.tex) · [Experiments & Reproduction](docs/experiments.md)
+[Architecture](docs/architecture.md) · [Technical Report](docs/failure-aware-control.tex) · [Experiments & Reproduction](docs/experiments.md)
 
-A lightweight World-Action Model (WAM)-inspired framework for simulated robotic manipulation in MuJoCo. It combines visual perception, imitation learning and action-conditioned motion prediction to detect execution inconsistencies and adapt replanning frequency.
+A lightweight predictive robotic control framework for simulated manipulation in MuJoCo. It integrates visual imitation learning, action-conditioned world modelling and residual-triggered adaptive replanning.
 
 The primary controller, **Sparse Adaptive-4**, achieves **92.0% manipulation success under physical disturbances** across two held-out evaluations of 300 trials each. In the independent replication, it achieves 95.0% clean (undisturbed) success while using approximately **8% less CPU inference time than Fixed-2** and **27% less than continuous replanning**.
 
@@ -60,7 +60,7 @@ Independent replication across 100 held-out simulator starts and three policy tr
 
 | Controller | Clean success | Disturbed success | CPU inference |
 |---|---:|---:|---:|
-| **Failure-Aware WAM (Sparse Adaptive-4)** | 95.0% | 92.0% | 27.91 ms |
+| **Sparse Adaptive-4** | 95.0% | 92.0% | 27.91 ms |
 | Fixed-2 | 96.0% | 91.7% | 30.32 ms |
 | Continuous | 99.0% | 94.0% | 38.28 ms |
 | Clock-based baseline | 96.7% | 91.0% | 27.93 ms |
@@ -87,8 +87,8 @@ See the [experiment guide](docs/experiments.md) for historical benchmarks, polic
 Requires Python 3.12, Linux with Mesa EGL and PyTorch. The full training workflow requires a CUDA-compatible NVIDIA GPU.
 
 ```bash
-git clone https://github.com/imarfat/failure-aware-wam.git
-cd failure-aware-wam
+git clone https://github.com/imarfat/failure-aware-control.git
+cd failure-aware-control
 python3.12 -m venv .venv
 source .venv/bin/activate
 
