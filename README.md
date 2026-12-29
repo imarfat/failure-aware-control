@@ -8,7 +8,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Tests](https://github.com/imarfat/failure-aware-control/actions/workflows/test.yml/badge.svg)](https://github.com/imarfat/failure-aware-control/actions/workflows/test.yml)
 
-[Architecture](docs/architecture.md) · [Technical Report](docs/failure-aware-control.tex) · [Experiments & Reproduction](docs/experiments.md)
+[Architecture](docs/architecture.md) · [Technical Report](docs/failure-aware-control.pdf) · [Experiments & Reproduction](docs/experiments.md)
 
 A lightweight predictive robotic control framework for simulated manipulation in MuJoCo. It integrates visual imitation learning, action-conditioned world modelling and residual-triggered adaptive replanning.
 

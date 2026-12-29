@@ -3,10 +3,9 @@
 \usepackage[utf8]{inputenc}
 \usepackage[english]{babel}
 \usepackage{lmodern}
-\usepackage[margin=28mm,headheight=15pt]{geometry}
+\usepackage[hmargin=25mm,vmargin=25mm,headheight=15pt]{geometry}
 \usepackage{microtype,amsmath,amssymb,amsthm,booktabs,xcolor}
-\usepackage{titlesec,fancyhdr,tcolorbox,tikz}
-\tcbuselibrary{skins,breakable}
+\usepackage{titlesec,fancyhdr,tikz}
 \usetikzlibrary{arrows.meta}
 \usepackage{graphicx}
 \graphicspath{{dynamics-cpu/}{docs/dynamics-cpu/}}
@@ -38,17 +37,15 @@
 \fancypagestyle{plain}{\fancyhf{}\fancyhead[R]{\small\sffamily\thepage}
   \renewcommand{\headrulewidth}{0pt}}
 \setlength{\parindent}{0pt}
-\setlength{\parskip}{0.55em plus 0.1em}
-\raggedbottom
+\setlength{\parskip}{4pt plus 2pt minus 1pt}
+\flushbottom
+\setlength{\emergencystretch}{1.5em}
+\clubpenalty=5000
+\widowpenalty=5000
+\displaywidowpenalty=5000
 \newtheoremstyle{notes}{0.7em}{0.7em}{\normalfont}{}{\sffamily\bfseries}{.}{0.55em}{}
 \theoremstyle{notes}
 \newtheorem{definition}{Definition}[section]
-\newtcolorbox[auto counter,number within=chapter]{example}[1]{
-  enhanced,breakable,colback=Grey,colframe=Grey,colbacktitle=Grey,
-  coltitle=Red,fonttitle=\sffamily\bfseries,boxrule=0pt,arc=2mm,
-  left=9pt,right=9pt,top=5pt,bottom=7pt,toptitle=5pt,
-  before skip=9pt,after skip=9pt,
-  title={Example~\thetcbcounter{}.\enspace #1}}
 % Build with pdflatex twice, or latexmk -pdf failure-aware-control.tex.
 \newcommand{\mm}{\,\mathrm{mm}}
 \newcommand{\ms}{\,\mathrm{ms}}
@@ -76,15 +73,16 @@
 \clearpage
 \pagenumbering{arabic}
 
+% Allow a little flexibility between lines on section-ending pages.
+\setlength{\baselineskip}{13.6pt plus 2pt minus 0.3pt}
 \chapter{Problem Formulation}
 \section{Execution of a Push}
 
-Consider a robot pushing a block towards a marked position on a table.
-The gripper follows a sequence of eight commands. After the second
-command, the block slips sideways. If the gripper continues along the
-original path, it can reach the end of the push without touching the
-block again. The controller must decide whether to execute the remaining
-six commands or approach the block from a new direction.
+Planar pushing couples two motions. The robot controls its gripper
+directly through Cartesian commands. It influences the block only through
+contact. A gripper can track its commanded path accurately while the
+block slips out of contact. The control problem is to decide when the
+remaining commands still serve the goal and when to replace them.
 
 \begin{center}
 \begin{tikzpicture}[font=\small,>=Stealth]
@@ -117,22 +115,53 @@ is reserved for demonstration, supervision and scoring.
 For an episode of \(T=50\) commands, let \(d_t=\|b_t-g\|_2\). The push
 succeeds if
 \[
- S=\mathbf{1}\!\left\{\max_{t=T-4,\ldots,T}d_t\leq 30\mm\right\}=1
+ S=\mathbf{1}\!\left\{\max_{t=T-4,\ldots,T}d_t\leq 30\mm\right\}
+   \mathbf{1}\{\text{block stays on the table}\}=1.
 \]
-and the block stays on the table. A block leaving the table counts as
+A block leaving the table counts as
 a failure even if its projection passes through the goal.
 \end{definition}
 
-The five final observations exclude a push that carries the block straight
-through the target. At \(25\) commands per second the episode lasts two
+Requiring five observations rules out a momentary crossing of the goal. At \(25\) commands per second the episode lasts two
 seconds. Positions are expressed in metres unless otherwise stated.
 
+The time index identifies an observation boundary. At tick \(t\) the
+controller first observes the scene, then selects \(a_t\). The simulator
+applies that command during \([t,t+1)\) and returns observation \(t+1\).
+Consequently there are \(T+1\) observations and only \(T\) decisions.
+Observation \(T\) contributes to the score but cannot change the trajectory.
+
+The final hold tests sustained accuracy over four intervals, or
+\(160\ms\) between the first and last qualifying observations. It gives
+no guarantee of stability after the episode ends.
+
+\pagebreak
 \section{Engineering Objective}
 
 A plan issued at step \(s\) contains \(H=8\) commands,
 \(A_s=(a_{s|s},\ldots,a_{s+7|s})\). Replanning means replacing the
 unexecuted commands with a fresh sequence computed from the current
 observation. No search over candidate trajectories is required.
+
+The two indices in \(a_{s+j\mid s}\) distinguish the time of application
+from the time of computation. All eight commands use information
+available at \(s\). At age \(j\), the first \(j\) commands have already been
+applied. Retaining the plan sends \(a_{s+j\mid s}\). Replacing it sends
+\(a_{s+j\mid s+j}\), which can respond to motion observed since \(s\).
+
+\subsection{Prediction horizon and execution interval}
+
+The network output length fixes how many commands the controller can
+queue. The execution interval fixes how many it may use before observing
+the state for a new plan. With a fixed interval \(L\le H\), the number of
+policy evaluations is \(\lceil T/L\rceil\). The last plan may be only
+partially consumed. A shorter interval increases the frequency of
+feedback even if the learned policy and its output length stay fixed.
+
+An adaptive schedule adds a second route to replanning. Between scheduled
+renewals it tests the validity of the active prediction. The cost of
+these tests must be included when comparing schedules. A reduction in
+policy calls alone does not measure the saving.
 
 \begin{definition}[Inference cost]
 Let \(c_t\) be the elapsed time from receipt of the observation to
@@ -151,15 +180,23 @@ The symbol \(Q_q\) denotes the empirical quantile of order \(q\). The constraint
 separately to each condition. Success on undisturbed pushes measures
 the cost of unnecessary interventions in otherwise successful motions.
 
-\begin{example}{Time Available for a Correction}
-A block moves immediately after command 2 of an eight-command plan.
-Executing the remaining six commands takes \(6\cdot40=240\ms\).
-Replacing the plan on receipt of the second observation saves all six
-commands. Requiring a second observation for confirmation costs one
-command and leaves five to replace. Neither calculation includes
-inference time.
-\end{example}
+The two timing constraints address different resources. The sum measures
+the total computation needed to complete a push. The tick quantile
+measures whether computation is concentrated at particular decisions.
+A controller can have a low total cost and still miss a deadline when
+it encodes images, evaluates dynamics and issues a new plan on one tick.
 
+The percentile allows a tail of slower decisions. We therefore also count
+individual ticks exceeding \(40\ms\). Neither statistic bounds worst-case
+latency on deployed hardware. Camera acquisition and communication with
+a robot would consume part of the same control period.
+
+The objective compares schedules on a common distribution of starts.
+A lower value of \(C\) leaves more time for other work in a control loop.
+Whether that saving is useful depends on the accompanying change in
+task success and on the uncertainty of both measurements.
+
+\pagebreak
 \section{World Models and Action Prediction}
 
 A policy predicts a command sequence. A world model predicts the
@@ -172,11 +209,50 @@ observed history and \(Z^+\) the future representation, the chain rule gives
 The imitation policy approximates the first factor by a single command
 sequence. The reference ensemble uses three deterministic forward models
 to approximate the second factor. Sparse Adaptive-4 uses one.
+
+\subsection{What the conditional prediction means}
+
+The first factor describes the demonstrator's behaviour given the
+observation history and goal. The second describes what happens to the
+scene when a particular command sequence is applied. During execution
+the policy fixes that sequence before prediction begins. The network
+outputs are point estimates. The factorization specifies which inputs
+are available to each network and does not imply that either network
+estimates a full probability density.
 Given the physical state and the commands, changing the target marker
 alone leaves the block dynamics unchanged. The transition model therefore
 omits \(g\). A short observation history only approximates that state.
 
-\clearpage
+The controller compresses the history into visible positions and their
+recent changes. For this representation to be Markovian, the distribution
+of the next state given the current representation and action would have
+to be independent of all earlier observations. A planar centre estimate
+cannot describe all contact configurations. Two contacts can have the
+same visible geometry but different tangential velocities and therefore
+different subsequent motion.
+
+\subsection{How prediction enters feedback}
+
+The prediction answers a conditional question about the current plan.
+Its usefulness depends on whether the observed motion remains consistent
+with the assumed evolution. A residual is available only after a new
+observation arrives. At that point the controller can keep the remaining
+sequence or request a new one.
+
+This distinction locates the method relative to model predictive control.
+In an optimization-based formulation the controller uses predicted
+trajectories to compare the cost of candidate actions before execution.
+Here imitation supplies the actions directly. The world model influences
+\emph{when} the policy runs again. The policy determines \emph{what}
+command to issue. A better predictor can improve the timing of a
+replacement while leaving the quality of the replacement action unchanged.
+
+The experimental design therefore separates three questions. Can a
+forecast track physical motion? Can a discrepancy identify unexpected
+motion? Does responding to that discrepancy improve the final hold at
+a given cost? Each question needs its own measurement.
+
+\pagebreak
 \section{Selection of the Architecture}
 
 Action Chunking with Transformers (ACT) learns sequences of actions
@@ -206,7 +282,7 @@ error. The discrepancy alone cannot identify its cause.
 Approach & Predicted quantity & Architectural choice\\
 \midrule
 ACT & Action sequence & Eight Cartesian commands\\
-DreamZero & Video and actions & Separate motion and outcome models\\
+DreamZero & Video and actions & Separate policy and motion predictor\\
 V-JEPA 2 & Future features & Predict a compact visual state\\
 La-JEPA & Features and actions & Retain the forecast at run time\\
 CheckVLA & Expected execution & Interrupt an inconsistent push\\
@@ -222,13 +298,21 @@ Continuous and fixed schedules operate without a predictor.
 Separate training objectives allow the same policy to be evaluated
 under different interruption rules while its parameters remain fixed.
 
-\begin{example}{A Predictable Failure}
-Suppose the gripper moves parallel to the desired direction but misses
-the block. A correct model predicts a stationary block. Its prediction
-error is then zero even though the task is failing. A separate test for
-progress is needed once the gripper has reached the block.
-\end{example}
+This separation also determines the supervision required during training.
+The encoder receives labelled block positions. The policy receives expert
+commands. The forward model receives pairs of successive states and the
+commands actually applied between them. A transition that moves the block
+away from the target can still be informative about dynamics, even when
+its command would be a poor imitation target.
 
+A low prediction error has a narrower meaning than successful control.
+The predictor can accurately forecast a loss of contact. If the measured
+block also stops moving, the residual can remain small while the distance
+to the goal stays large. The reference controller therefore studies a
+separate progress test. The final sparse controller uses a short execution
+cap to bound the time to the next plan even when no alarm fires.
+
+\pagebreak
 \chapter{Prediction of Motion}
 \section{Visual Representation}
 
@@ -282,15 +366,17 @@ same location. Rotation, friction and hidden contacts remain ambiguous.
 The red feedback path marks an early replacement by the adaptive controller.}
 \end{center}
 
-\begin{example}{Resolution of the Camera}
-If a \(0.64\) m wide square of the table fills the image, the scale at
-table height is \(10\mm\) per pixel. A \(40\mm\) displacement spans four
-pixels. A two-pixel localization error would consume half this signal.
-The gripper can obscure the block during contact, so the error on
-contact frames warrants separate measurement.
-\end{example}
+The displacement term has units of metres per sample. Dividing by the
+sampling period would produce an average velocity in metres per second
+and change the scale seen by the trained networks. At reset the repeated
+observation supplies a zero increment because no earlier measurement exists.
 
-\clearpage
+The diagram shows the reference ensemble. Each predictor starts from the
+same estimated state. The final controller keeps the observation and
+command interfaces and uses one predictor. The red path changes the
+contents of the queue only at a decision boundary.
+
+\pagebreak
 \section{Network Dimensions and Training Objectives}
 
 Each convolution uses a \(3\times3\) kernel, stride \(2\) and padding
@@ -308,10 +394,18 @@ Visual encoder & \(3\to16\to32\to32\), then \(2048\to64\to2\) & 145\,602\\
 Policy & \(12\to128\to128\to24\) & 21\,272\\
 One forward model & \(13\to64\to64\to5\) & 5\,381\\
 \midrule
-Total & One encoder, one policy, three models & 183\,017\\
+Reference & One encoder, one policy, three models & 183\,017\\
+Sparse Adaptive-4 & One encoder, one policy, one model & 172\,255\\
 \bottomrule
 \end{tabular}
 \end{center}
+
+The image width and height decrease from 64 to 32, 16 and finally 8.
+The last 32 channels therefore supply \(32\cdot8\cdot8=2048\) activations.
+Flattening retains the association between each activation and its image
+location. This matters because the target is an absolute position in the
+calibrated workspace. The same image features under a different camera
+pose need not correspond to the same table coordinates.
 
 The encoder minimizes the mean squared distance
 \(\mathcal L_E=\mathbb E\|\tilde b_t-b_t\|_2^2\). Its weights remain
@@ -329,6 +423,27 @@ the next external shift and the episode boundary. The imitation loss is
 \]
 The star denotes the demonstrator's command. Dividing by \(K\) gives
 equal weight to each starting observation, even near a boundary.
+
+The loss averages over the three components of a command and over
+valid positions in the sequence. A mask removes unavailable labels from
+both the sum and the count. Including padded zeros as targets would
+teach the policy to stop near a recording boundary, even if the expert
+was still pushing. The aggregated policy later changes the weighting
+to favour the first command, which is always executed.
+
+A small supervised action error gives limited information about a full
+push. During training the input state comes from the demonstration.
+During execution the policy's earlier errors affect contact and therefore
+its later inputs. Closed-loop validation tests the resulting distribution
+of states.
+
+\pagebreak
+\section{Recursive Prediction and Rollout Loss}
+
+The dynamics model predicts changes in position over one control period.
+A single set of weights is reused at successive ages. At the first step
+both the starting position and the preceding displacement are measured.
+At later steps both come from the model's own rollout.
 
 For each forward model \(f_i\), the input to the first linear layer
 is the standardized form of the 13 coordinates
@@ -358,9 +473,28 @@ the training objective is
 where \(D\) holds training standard deviations of the five coordinates
 on its diagonal, floored at \(1\mm\). Gradients propagate through the entire
 rollout. Substituting the observed state at every step would hide
-accumulated error. At execution time the queued commands in
-(\ref{eq:roll}) yield eight predictions for comparison with observations.
+accumulated error.
 
+Two scales enter this calculation. The output scale converts the network's
+normalized increment to metres so that it can be added to the previous
+position. The diagonal matrix \(D\) instead scales the error in the
+integrated positions for the loss. This prevents a coordinate with a
+large training range from dominating solely because its errors are
+numerically larger.
+
+The training targets use the frozen encoder for the block and the measured
+gripper coordinates. Physical evaluation uses the simulator's block
+position. A systematic bias in the encoder can therefore remain invisible
+to the training objective. The reference forecast spans eight commands.
+Sparse Adaptive-4 stops the same recurrence at the last usable check.
+
+The rollout index also fixes which command can explain a discrepancy.
+The prediction at age \(j\) includes commands \(s\) through \(s+j-1\).
+The command selected at \(s+j\) has yet to act. Comparing the observation
+with a forecast one index later would count a motion that the robot
+has had no opportunity to execute.
+
+\pagebreak
 \chapter{Failure Detection and Replanning}
 \section{Prediction Error and Uncertainty}
 
@@ -377,31 +511,40 @@ The error \(e_j\) becomes available after the command. The disagreement
 models sharing the same camera estimate. All three can agree on the
 wrong location. Neither quantity is a probability of failure.
 
-\begin{example}{Displacement after the Second Command}
-In millimetres, suppose the three predictions are \((98,50)\),
-\((100,50)\) and \((102,50)\). The camera gives \((100,86)\). Then
-\[
- \bar b_2=(100,50),\quad u_2=\sqrt{(4+0+4)/2}=2\mm,\quad
- e_2=\sqrt{0^2+36^2}=36\mm .
-\]
-\begin{center}
-\begin{tikzpicture}[font=\small,>=Stealth]
-\draw[->] (0,0)--(10.3,0) node[right]{age \(j\)};
-\draw[->] (0,0)--(0,2.7) node[above]{error (mm)};
-\foreach \j in {1,...,8}{\draw (1.15*\j,0)--++(0,-.09) node[below]{\j};}
-\draw[Red,dashed] (0,1.08) node[left]{18}--(9.2,1.08);
-\draw[Blue,thick] (0,0)--(1.15,.3)--(2.3,2.16);
-\fill[Blue] (1.15,.3) circle (2pt);
-\fill[Red] (2.3,2.16) circle (2.5pt) node[above]{36};
-\draw[Red,->] (2.3,2.06)--(2.3,.07);
-\node[Ink] at (6.2,1.85) {six commands discarded};
-\end{tikzpicture}
-\end{center}
-With an illustrative threshold of \(18\mm\) and a minimum interval of
-two commands, the observed error triggers immediate replacement
-despite the low disagreement.
-\end{example}
+\subsection{Physical error and measurement error}
 
+During evaluation the simulator supplies the true block centre. Define
+the localization error vector \(\epsilon_t=\tilde b_t-b_t\) and the physical
+forecast error vector \(v_j=\bar b_j-b_t\), both at time \(t=s+j\).
+The measured residual satisfies
+\[
+ e_j^2=\|\epsilon_t-v_j\|_2^2
+      =\|\epsilon_t\|_2^2+\|v_j\|_2^2-2\epsilon_t^\top v_j.
+\]
+The cross term matters because the predictor starts from an encoded
+image and learns against future estimates from the same encoder. Errors
+in the same direction can cancel. Errors in opposite directions amplify
+the measured residual. An alarm therefore indicates a disagreement
+between two estimates. It cannot identify which one is responsible.
+
+\subsection{What the ensemble measures}
+
+Each member propagates its own state through the same command sequence.
+The mean is taken after propagation. Averaging the states before each
+step would give a different trajectory because the transition is nonlinear.
+
+The squared spread adds the sample variances of the two predicted
+coordinates. Taking the square root gives a length comparable in units
+to the residual. Resampling episodes varies the contact histories seen
+during fitting while preserving the order of states within each push.
+It does not vary the camera or the commanded motion at evaluation time.
+
+A disturbance that occurs after the forecast was issued can change
+the residual without changing the stored spread. This timing distinction
+explains why spread can indicate difficulty on clean trajectories yet
+provide little evidence that a new disturbance has occurred.
+
+\pagebreak
 \section{Decision Rule and Calibration}
 
 At each control tick the reference controller encodes the current image.
@@ -432,6 +575,32 @@ of the nominal contact height of \(421\mm\)) throughout observations \(t-3,\ldot
 and \(\tilde d_{t-3}-\tilde d_t<5\mm\).
 \end{definition}
 
+\subsection{Interpreting the thresholds}
+
+The two denominators have units of length. Each ratio expresses the
+observed discrepancy as a multiple of a clean reference value at the
+same forecast age. The floor prevents an almost constant training
+signal from turning a negligible absolute error into a very large ratio.
+The maximum implements a logical OR. Either ratio can exceed the
+multiplier without the other supplying any evidence.
+
+The calibration unit is a single check at a specified age. The deployment
+unit is a plan that may face several checks. The probability of at least
+one crossing depends on how the errors are correlated across ages.
+Moreover, a plan interrupted early never reaches its later checks.
+Measuring the interruption rate on fresh closed-loop trials captures
+both effects. Multiplying an age-wise tail probability by the number of
+checks would ignore them.
+
+The progress test measures a different property. Four observations span
+three control periods. Over that interval the net decrease in goal
+distance is compared with the required progress. The proximity and
+height conditions restrict this test to plausible pushing motion.
+They use geometry as a proxy for contact because the policy has no
+contact sensor. Slow deliberate corrections can also satisfy the stall
+condition, so the clean interruption rate must include this trigger.
+
+\pagebreak
 \section{Replacement of a Plan}
 
 At reset, issue a plan and its forecasts with \(s=0\). Thereafter apply
@@ -462,6 +631,33 @@ interruption limit alone, or \(1.5\) if none does. Diagnostic results
 cannot establish feasibility. Age-wise quantiles alone
 cannot guarantee a low episode alarm rate under repeated testing.
 
+\subsection{Accounting for discarded commands}
+
+For a reference plan interrupted at age \(j\), the commands at offsets
+\(0,\ldots,j-1\) have already affected the system. The controller discards
+\(H-j\) entries and sends the first command of the replacement at the same
+tick. Several trigger conditions can be true together. They identify
+different reasons for one replacement and must not multiply the number
+of discarded commands.
+
+An expiry and an alarm both produce a new action. Their interpretation
+differs. An expiry follows the clock even when the prediction is
+accurate. An alarm advances the next decision because the observation
+has failed a test. A disturbance can therefore be followed immediately
+by a new plan without any successful detection.
+
+Clearing the progress history prevents the approach phase of the old
+plan from contributing to a stall decision about its replacement.
+Retaining the preceding physical observation serves a different purpose.
+It keeps the displacement input continuous across the boundary between
+plans. Resetting that input at every renewal would tell the predictor
+that both the gripper and the block had stopped moving.
+
+The threshold selection above applies to the reference ensemble.
+The single-model schedules use their own calibration procedure because
+both the residual distribution and the opportunities to interrupt change.
+
+\pagebreak
 \section{Residual Monitoring at Selected Plan Ages}\label{sec:sparse}
 
 A policy trained on consecutive images requires the estimates at
@@ -472,11 +668,11 @@ The residual rule with \(M\) forward models is
 \[
  e^{(M)}_j=\left\|\tilde b_{s+j}-\frac{1}{M}
              \sum_{i=1}^{M}\hat b^i_j\right\|_2,\qquad
- A_j=\mathbf{1}\{j\in\mathcal J\}\,
+ \alpha_j=\mathbf{1}\{j\in\mathcal J\}\,
      \mathbf{1}\{e^{(M)}_j>\lambda E^{(M)}_j\}.
 \]
 The implementation skips the residual calculation outside the
-monitoring schedule for sparse execution. The dense schedule uses
+monitoring schedule for sparse execution. In the eight-command study the dense schedule uses
 \(\mathcal J=\{2,\ldots,7\}\) and encodes every frame. The sparse
 schedule uses \(\mathcal J=\{2,4,6\}\). For \(M=1\) the prediction is
 the trajectory of a fixed ensemble member. Neither variant requires
@@ -488,16 +684,35 @@ state instead would change the time interval represented by the second
 half of \(z_t\). The extra encoder call increases the cost of the
 renewal tick and counts towards the episode total.
 
-\begin{example}{Encoding a Sparse Sequence}
-With no interruptions, plan starts occur at ticks
-\(0,8,\ldots,48\). Six complete plans give \(6\cdot3=18\) checks.
-Seven starts require seven current images and six preceding images.
-The total is \(18+7+6=31\) encoder evaluations in 50 ticks.
-A displacement at age three first becomes observable to the detector
-at age four. An alarm at that point discards four commands and
-requires encoding the cached image from age three.
-\end{example}
+\subsection{Sparse Adaptive-4}
 
+The final controller uses model 101, an execution cap of four commands
+and checks at \(\mathcal J=\{1,3\}\). At age one a large error can interrupt
+the plan before a second command is applied. At age two the controller
+stores the incoming image and executes the queued command. It does not
+run the encoder on that image unless a renewal at age three needs it
+for the preceding state.
+
+The age-three prediction still requires the age-two predicted state in
+(\ref{eq:roll}). Skipping an observation saves perception work. Skipping
+a recursive transition would change the prediction. At age four a
+scheduled renewal already uses the new observation, so an additional
+residual could not advance the decision.
+
+An alarm at \(t\) starts consecutive first-command executions at ticks
+\(t\) through \(t+7\), subject to the episode boundary. Every tick in this
+interval receives a new plan. Computing a forecast would serve no decision
+because the next command is already scheduled for replacement. Normal
+planning resumes at \(t+8\) and the first eligible check is at \(t+9\).
+
+For a plan started at \(s\), the last useful forecast age is
+\[
+ j_{\max}=\max\bigl(\{0\}\cup\{j\in\mathcal J:s+j<T\}\bigr).
+\]
+The controller omits prediction entirely when \(j_{\max}=0\). This bound
+excludes the terminal observation, which is available only for scoring.
+
+\pagebreak
 \chapter{Simulation and Training}
 \section{Manipulation Tasks}
 
@@ -532,18 +747,27 @@ the goal it sends zero commands. The phase is logged for diagnosis.
 It is excluded from policy inputs, so similar observations may still
 correspond to different actions.
 
-\begin{example}{Change in the Approach Point}
-Initially \(b=(200,150)\mm\) and \(g=(320,150)\mm\), giving
-\(h=(130,150)\mm\). After a \(40\mm\) lateral shift,
-\[
- v=\frac{(120,-40)}{\sqrt{120^2+40^2}},\qquad
- h=(200,190)-70v\simeq(133.6,212.1)\mm .
-\]
-The block moves \(40\mm\) sideways, whereas the new approach point
-moves \(62.1\mm\) in that direction. A correction that simply shifts
-the old path by \(40\mm\) would approach the block at the wrong angle.
-\end{example}
+\subsection{Contact geometry and the control interface}
 
+Write \(r_t=p_{t,xy}-b_t\) for the displacement from block to gripper.
+The longitudinal component \(v_t^\top r_t\) is negative behind the block.
+The perpendicular component \(r_t-(v_t^\top r_t)v_t\) measures misalignment
+with the intended push. Reducing this component before lowering the
+gripper reduces the chance of a lateral strike during descent.
+
+The expert also restarts the lift if the longitudinal component exceeds
+\(-12\mm\) during descent or pushing. At that point a forward command
+may carry the fingers past the block. The test depends on relative
+geometry, so it remains meaningful as the direction to the goal changes.
+
+The expert divides the Cartesian target error by \(50\mm\) and clips each
+component to the command range. The resulting dimensionless vector is
+an input to the simulator's robot controller. The actual change in gripper
+position depends on the dynamics during the control period. The forward
+model must learn that response as well as the motion transmitted through
+contact.
+
+\pagebreak
 \section{Generation of Demonstrations}
 
 The training corpus contains 700 episodes with reset seeds disjoint
@@ -579,6 +803,30 @@ transitions from failed attempts and excludes injected state changes.
 It conditions on applied commands during training and intended
 commands during execution, when actuator faults are hidden.
 
+\subsection{Constructing the training windows}
+
+An action label at observation \(s\) specifies what to do next. A dynamics
+label specifies the state reached at \(s+1\) after applying that action.
+This one-index difference determines which labels remain valid at a
+discontinuity. If a state is edited at observation \(k\), the expert's
+command at \(k-1\) is a valid response to its original image. The recorded
+transition into \(k\) includes an external displacement that the command
+alone could not explain.
+
+The policy can learn an appropriate reaction from the first observation
+after the shift. The paired pre-shift images and commands do not reveal
+the direction of the impending edit. Giving the policy a target sequence
+that spans the edit would mix commands chosen under different information
+sets.
+
+Adjacent eight-command windows share most of their labels. Randomly
+assigning individual windows to training and evaluation would then place
+near duplicates on both sides of the split. Assigning entire starts first
+keeps the common scene, disturbance history and all overlapping windows
+together. The same grouping principle is used later when estimating
+uncertainty in controller comparisons.
+
+\pagebreak
 \section{Scripted Expert Results}\label{sec:expert}
 
 Each of the 50 starts (seeds 0 through 49) was evaluated under
@@ -604,16 +852,38 @@ The expert uses the simulator position, so masking the image leaves its
 trajectory unchanged. These runs check the intervention mechanism.
 They provide no estimate of the robustness of a learned visual policy.
 
-\begin{example}{Reaching the Goal Too Late}
-After a lateral shift at observation 18 of seed 11, the last five
-distances in millimetres were
-\[
-  (33.061,\ 33.058,\ 33.056,\ 33.055,\ 25.681).
-\]
-The last distance is inside the goal. The maximum is \(33.061\mm\),
-so this episode fails the five-observation test.
-\end{example}
+\subsection{What the expert establishes}
 
+The expert provides a check on the task geometry, the time horizon and the
+scoring implementation. High success under exact sensing establishes
+that a feasible sequence of commands exists for most of the sampled
+starts. It gives no upper bound on a different policy. A learned policy
+can reach the goal along a trajectory the expert never chose.
+
+A shifted block changes the line between the block and the goal. The
+expert recomputes that line from the new physical coordinates. It can
+lift and align again if the fingers have moved to the wrong side of the
+block. The response follows directly from its geometry and phase state.
+It uses no learned forecast and requires no residual threshold.
+
+Command suppression acts on a different part of the loop. Its effect
+depends on the command that would have been sent. A zero intended
+command and a command suppressed to zero produce identical control
+inputs. The event remains part of the assigned test schedule even if
+the physical effect is negligible. Removing such trials after observing
+the commands would change the population being evaluated.
+
+The median final distance summarizes a single observation. The success
+count also depends on the four preceding observations and on the
+entire table history. A small median can coexist with unsuccessful
+trials, so the distances and counts address complementary questions.
+
+These distinctions motivate the later separation of event occurrence,
+observability, intervention and outcome. The simulator records the
+event directly. A learned controller has to infer its consequences from
+the observations it receives.
+
+\pagebreak
 \section{Fitting and Verification}
 
 The encoder and policies use AdamW with initial learning rate
@@ -632,6 +902,41 @@ mean planar distance to the frozen encoder across all eight ages of
 101, 202 and 303 attained their lowest validation errors at epoch 30,
 with distances of \(2.14\), \(2.09\) and \(2.02\mm\), respectively.
 
+\subsection{Choosing the checkpoint}
+
+Each selection criterion reflects the quantity available at that stage.
+For perception the target is a table coordinate, so a held-out position
+error is directly interpretable. For the policy, predicting an expert
+command accurately is useful only insofar as the resulting state permits
+further progress. A rollout exercises that feedback loop, including the
+effect of earlier commands on subsequent camera images.
+
+A finite validation set makes the rollout score discrete. When two
+checkpoints achieve the same number of holds, imitation loss supplies
+a finer comparison. It cannot resolve the uncertainty caused by observing
+only a small number of starting configurations. The test set remains
+separate from these decisions.
+
+For dynamics, evaluating all ages on complete windows keeps the same
+distribution of starts at every forecast age. If incomplete windows
+were included, the last ages would omit plans initiated near the end of
+the episode. A difference between ages would then reflect both error
+accumulation and a change in which motions entered the mean.
+
+\subsection{Freezing the observation model}
+
+The encoder fixes the coordinates on which the later networks depend.
+Changing its weights changes both the policy inputs and the targets
+used to train the forward model. The same applies to the normalization
+statistics. Evaluation therefore loads these quantities with the fitted
+weights and keeps them constant across execution schedules.
+
+An episode bootstrap for model training and a reset bootstrap for
+reporting serve different purposes. The first changes which trajectories
+a model learns from. The second keeps the fitted networks fixed and
+measures how the comparison varies with the sampled test starts.
+
+\pagebreak
 \section{Held-Out Visual Evaluation}
 
 For 100 held-out starts (seeds 5000 through 5099), let
@@ -651,6 +956,40 @@ clean images at the same seeds and times. The mask remains fixed for
 three frames. Its initial location can reveal the approximate centre
 of the block.
 
+\subsection{Interpreting the measurement}
+
+The statistic \(A_r\) is the empirical cumulative distribution of position
+error evaluated at a chosen radius. The median reports the radius that
+contains half the measurements. The 95th percentile describes the upper
+tail, where a few large errors can trigger unnecessary interruptions.
+All three statistics concern the encoder alone.
+
+To connect localization to the task, define the estimated distance
+\(\tilde d_t=\|\tilde b_t-g\|_2\). The reverse triangle inequality gives
+\[
+    |\tilde d_t-d_t|\le \|\tilde b_t-b_t\|_2.
+\]
+A localization error smaller than the physical distance to the tolerance
+boundary cannot change which side of that boundary the estimate occupies.
+Near the boundary even a small error can change this classification.
+The simulator uses the physical centre for the score, keeping the score
+independent of the learned estimate.
+
+\subsection{Why pair the masked images?}
+
+Masking changes the camera input while preserving the underlying pose.
+Comparing predictions at the same frame indices therefore isolates the
+response to lost visual information. Comparing the masked subset with
+all clean frames would also change the distribution of gripper poses,
+block positions and contact phases.
+
+The paired test measures the immediate effect of the mask. In a closed
+loop a biased estimate can change the next command, which changes the
+scene seen by the next observation. A frame-level comparison excludes
+that secondary effect. It also gives more weight to long contact phases
+when computing a contact-only statistic.
+
+\pagebreak
 \section{Visual Encoder Results}\label{sec:encoder-results}
 
 The training set contained 33\,405 images from 655 episodes. The
@@ -684,22 +1023,35 @@ Masking increased mean error from \(1.37\mm\) to \(39.21\mm\).
 These results describe one training run with the simplified overhead
 camera. They do not measure the success of a learned push.
 
-\begin{example}{Apparent Motion Caused by a Mask}
-Let \(I_t\) and \(I'_t\) be the unaltered and masked images of the same
-state. For 154 of the 300 pairs,
-\[
-  \|E_\phi(I'_t)-E_\phi(I_t)\|_2\geq 40\mm .
-\]
-The block has identical coordinates in both images. The change in its
-estimated position alone is as large as the physical shift used in the
-recovery test. This ambiguity motivates separate measurements of false alarms under
-occlusion and responses to physical disturbances.
-\end{example}
+\subsection{Implications for feedback}
 
+The matched clean and masked rows provide the most direct comparison.
+Their underlying physical states are identical. In the masked subset
+even the median error exceeds the task tolerance. The controller can
+therefore observe a large apparent displacement when the physical block
+has barely moved. A policy that replans more often during that interval
+may respond repeatedly to the same corrupted input.
+
+The contact subset requires a different interpretation. Its observations
+come from trajectories in which the fingers reached the block. The
+small errors on those frames do not establish that the encoder will
+be equally accurate for new contact geometries created by a learned
+policy. The 33 masked contact frames in particular come from a much
+smaller sample than the clean set.
+
+Localization also affects the displacement features. If the error
+vector at tick \(t\) is \(\epsilon_t\), the error in the measured increment
+is \(\epsilon_t-\epsilon_{t-1}\). A persistent offset cancels in the
+increment while still biasing the estimated goal direction. A transient
+error can instead appear twice, on entering and leaving the corrupted
+frame. This is one reason the median single-frame error alone cannot
+predict how frequently the monitor will interrupt a plan.
+
+\pagebreak
 \chapter{Experimental Evaluation}
 \section{Controllers and Computational Budgets}
 
-A controlled comparison holds the encoder, observations, command limits,
+A controlled comparison holds the encoder, observation interface, command limits,
 demonstrations and episode horizon fixed. The single-step behavioural
 cloning (BC) policy predicts one Cartesian triple. Its loss uses
 \(K=1\). Fixed-interval and continuous control share an eight-command
@@ -724,18 +1076,16 @@ Adaptive & Expiry or interruption & 7--25 & One per plan\\
 
 A reference forecast includes all three models. A fixed-interval controller
 needs the current and preceding images at each renewal to estimate
-displacement. Caching shared frames avoids duplicate encoding. Each
-method receives the same image stream and incurs the cost of the
-operations it performs.
+displacement. Caching shared frames avoids duplicate encoding. The adaptive row describes the original eight-command ensemble.
+It cannot interrupt before age two. The later four-command schedules
+can react at age one and have different call counts.
 
-\begin{example}{Cost of Monitoring}
-Suppose encoding takes \(1\ms\), a policy call \(0.2\ms\) and a complete
-forecast \(0.8\ms\). The calculation excludes other overhead. Continuous
-replanning takes \(50(1+0.2)=60\ms\). An adaptive controller issuing
-13 plans takes \(50+13(0.2+0.8)=63\ms\). It saves 37 policy calls but
-spends \(3\ms\) more. Under these assumptions it must issue at most
-ten plans to fit the continuous controller's budget.
-\end{example}
+Matching the reset fixes the initial scene. Once two controllers issue
+different commands, the gripper can reach the block at different times,
+so even their next camera images can differ. Each controller pays for
+processing its own observations. Replaying a common stream would
+isolate computation on identical inputs but would remove the feedback
+from a changed command to the next observation.
 
 The allowance \(B\) equals mean continuous inference time per clean
 validation episode after warm-up. It remains fixed during testing.
@@ -752,7 +1102,7 @@ rollouts to eight steps keeps the workload constant. Such a comparison
 measures the effect of the decision rule, whereas deployment cost
 depends on the work each controller actually performs.
 
-\clearpage
+\pagebreak
 \section{Disturbances and Scoring}
 
 For the controller comparisons the reset seed determines an intervention index \(k\) sampled uniformly
@@ -816,6 +1166,7 @@ from 10 to 13. In the efficiency study the adaptive median changes from
 \(560\ms\) to \(520\ms\) and the combined median from \(460\ms\) to
 \(420\ms\). Hold and recovery counts are unchanged.
 
+\pagebreak
 \section{Paired Comparison Protocol}
 
 The multi-seed protocol specifies three training seeds, twelve clean
@@ -829,6 +1180,47 @@ scale estimates, threshold, model calls per plan and minimum interval.
 An interruption may have several causes but discards a single suffix.
 Commands left over at the episode boundary are excluded.
 
+\subsection{Unit of comparison}
+
+Let \(S_{A,r,f}\) be one if controller \(A\) achieves the final hold
+on reset \(r\) with training seed \(f\), and zero otherwise. Within a
+single disturbance condition, compare \(A\) and \(B\) using
+\[
+ D_r=\frac{1}{F}\sum_{f=1}^F(S_{A,r,f}-S_{B,r,f}),\qquad
+ \widehat{\Delta}=\frac{100}{N}\sum_{r=1}^N D_r .
+\]
+Here \(N\) counts retained resets and \(F\) counts fitted policies per
+reset. The factor of 100 expresses the difference in percentage points.
+A gain requires a hold for \(A\) and a miss for \(B\). A loss reverses
+these outcomes. Joint holds and joint misses contribute zero to the
+numerator but remain in the denominator. The two success totals give
+the net difference. Recovering how often the controllers disagreed
+requires the paired records.
+
+The same initial geometry may be challenging for all three fits.
+Treating their outcomes as independent draws would count this
+geometry three times when estimating uncertainty. Resampling a reset
+therefore carries along its disturbance schedule, all fitted policies
+and both controllers. Each resample contains \(N\) reset groups, with
+some repeated and others absent. The 2.5th and 97.5th percentiles of
+the resulting differences give the interval.
+
+\subsection{Scope of the estimate}
+
+When a lateral edit creates interpenetration, dropping just the
+affected controller would change the distribution of starts between
+methods. The matched comparison removes the entire group. The resulting
+estimate applies to starts that pass this joint validity check. A force
+pulse changes velocity through the simulator and avoids this particular
+placement filter.
+
+These intervals describe variation across starts conditional on the
+trained weights. They leave uncertainty from retraining unmeasured.
+An interval spanning zero can include both useful gains and costly
+losses. Establishing equivalence would require an acceptable difference
+specified in advance and enough precision to rule out larger effects.
+
+\pagebreak
 \section{Policy Results on the CPU}\label{sec:policies}
 
 The CPU experiment used training seed 42 and the frozen visual encoder
@@ -883,19 +1275,13 @@ commands. No complete loop exceeded \(40\ms\). The clean validation
 budget was \(44.58\ms\) per episode. Full chunks stayed within it in
 all four conditions. The other methods exceeded it in some conditions.
 
-\begin{example}{A Late Correction}
-On shifted seed 5000 the eight-command controller ended with distances
-of \((31.01,23.63,22.36,22.84,22.90)\mm\). The last four observations
-lay inside the target. The first of the five exceeded \(30\mm\), so
-this push failed the hold criterion.
-\end{example}
-
 Both execution schedules succeeded on 14 of 20 clean pushes. On the
 14 valid shifted starts, continuous control succeeded five times and
 full chunks never satisfied the hold criterion. These estimates come
 from a single training seed and do not establish which replacement
 interval is best across training seeds.
 
+\pagebreak
 \section{Policy Evaluation Across Three Training Seeds}
 
 The GPU experiment used the same frozen visual encoder and 27\,650
@@ -935,14 +1321,28 @@ advantage for either interval under displacement. During occlusion
 the full-chunk controller encoded at least one masked observation in
 165 of 300 episodes, compared with all 300 for the other controllers.
 
-\begin{example}{Recovery Followed by Loss of the Goal}
-Continuous replanning produced a five-observation hold after the shift
-in \(123-96=27\) trials. Of these, 22 also satisfied the final hold.
-Counting the first hold as success would give \(22.0\%\) instead of
-\(17.9\%\). The median time to the start of the first qualifying hold
-among the 27 recoveries was \(680\ms\).
-\end{example}
+\subsection{Interpreting the execution interval}
 
+An occlusion changes the image available to the controller. Its effect
+depends on when the policy samples that image. A plan already in the
+queue can carry the gripper through the entire mask without consulting
+the camera. At renewal, a masked preceding frame can still affect the
+estimated motion even if the current frame is clear. Exposure therefore
+depends on both the renewal schedule and the observation history.
+
+The reported rates include every scheduled mask. Conditioning on
+whether a masked frame was encoded would select different starts for
+different controllers. The full comparison measures the robustness of
+the complete execution schedule. To measure the encoder's sensitivity
+alone, the relevant comparison is localization on the same images
+with and without the mask.
+
+Changing the interval also changes which outputs of the policy reach
+the robot. Continuous execution uses the first output repeatedly.
+Longer intervals depend increasingly on later outputs and allow fewer
+opportunities to correct an error in the starting estimate.
+
+\pagebreak
 \subsection{Inference and Training Costs}
 
 The table gives inference times in milliseconds. The first two columns
@@ -982,7 +1382,25 @@ The selected policy succeeded in 24 of 100 clean test trials.
 A single validation outcome changes the selection score by
 \(1/12\), or 8.3 percentage points.
 
+\subsection{Why the selection scores differ}
 
+Action error evaluates a prediction at a state already present in the
+validation data. A closed-loop trial feeds the consequences of that
+prediction back to the policy. A small lateral error on approach can
+move contact from the centre of a face towards a corner. The next
+command then acts on a block moving in a different direction. The
+average error over recorded states gives little information about
+how the policy behaves after that change in contact.
+
+Selecting on final holds brings the validation criterion closer to the
+task, at the cost of a coarse score on twelve starts. Several checkpoints
+can agree on this count while failing on different geometries.
+Holding the chosen checkpoint fixed across intervals ensures that a
+change in renewal rate cannot also select a different policy. The
+single-step comparison changes the learned targets and the fitted
+weights as well as the execution schedule.
+
+\pagebreak
 \section{Action-Conditioned Prediction}
 
 The eight-command policy trained with seed 42 issues six complete
@@ -1028,6 +1446,21 @@ intervals condition on the six fitted models and cannot establish a
 general effect of training hardware. The following historical tables
 describe the CPU ensemble on the CPU archive.
 
+The comparison has two independent choices. The archive determines
+which contacts, approach directions and intended actions enter the
+score. The fitted weights determine the predicted motion conditional
+on those inputs. Reading across a row holds the physical problem
+fixed. Reading down a column shows how the same predictor scores on
+a different collection of plans.
+
+Both fits have lower mean error on the GPU archive. This shared shift
+is larger than the difference between fits within either archive.
+It explains why comparing only the two original runs can reverse the
+apparent ordering. The archive labels identify where the trajectories
+were generated. They carry no information about how quickly either
+model executes on a particular device.
+
+\pagebreak
 \subsection{Error over the Prediction Horizon}
 
 Each row summarizes the same 600 clean plans in millimetres. The first
@@ -1067,15 +1500,28 @@ these plans was \(5.30\mm\), compared with \(4.10\mm\) for the other
 with contact gave \(6.22\mm\) for the ensemble and \(17.97\mm\) for
 the stationary estimate.
 
-\begin{example}{A Small Visual Residual with a Large Physical Error}
-At observation 40 of reset 6027 the physical block position was
-approximately \((1310,1017)\mm\). The encoder returned
-\((1341,602)\mm\). One command later the forecast lay \(0.24\mm\)
-from the new visual estimate and \(414.73\mm\) from the physical
-block. The spread was \(2.18\mm\). All three members inherited
-the same initial localization error. The trial remains in the means.
-\end{example}
+\subsection{Disagreement and Physical Error}
 
+At a fixed age \(j\), Spearman's coefficient measures the correlation
+between the ranks of \(u_j\) and \(d_{s,j}\) across plans. Conditioning
+on age avoids attributing the growth of both quantities over time to
+an association across plans. At age 8 the clean coefficient was
+\(0.542\). Mean errors by increasing quartile of disagreement were
+\(2.32\), \(4.29\), \(5.63\) and \(12.28\mm\).
+
+The endpoint coefficient was \(0.285\) for clean plans with contact,
+\(-0.199\) after displacement and \(-0.178\) under command loss.
+Each disturbed trajectory shares its initial state and intended actions
+with its control. Equation~(\ref{eq:roll}) therefore produces exactly
+the same spread for both. Spread can rank some clean forecasts by
+difficulty, but cannot distinguish the two outcomes of a matched plan.
+
+An online detector gains new information only when an observation
+arrives. Comparing that measurement with the stored prediction can
+reveal a deviation even when every member of the ensemble agreed
+on the original forecast.
+
+\pagebreak
 \subsection{Matched Disturbances}
 
 To measure the effect of an unobserved event at a fixed forecast age,
@@ -1105,31 +1551,16 @@ the recorded actuator inputs in a retrospective calculation reduced
 the mean endpoint error under command loss from \(33.16\mm\) to
 \(5.90\mm\). These inputs are unavailable when the plan is issued.
 
-\begin{figure}[htbp]
+\begin{figure}[!ht]
 \centering
-\includegraphics[width=\linewidth]{trajectories.png}
+\includegraphics[width=0.94\linewidth]{trajectories.png}
 \caption{Eight-step trajectories relative to the physical block at
 observation 16. Reset 6094 ranks 44th among 86 valid shifts by
 increasing endpoint error. The forecast is identical in all three
 replays. The lower panels show physical error after each command.}
 \end{figure}
 
-\subsection{Disagreement and Physical Error}
-
-At a fixed age \(j\), Spearman's coefficient measures the correlation
-between the ranks of \(u_j\) and \(d_{s,j}\) across plans. Conditioning
-on age avoids attributing the growth of both quantities over time to
-an association across plans. At age 8 the clean coefficient was
-\(0.542\). Mean errors by increasing quartile of disagreement were
-\(2.32\), \(4.29\), \(5.63\) and \(12.28\mm\).
-
-The endpoint coefficient was \(0.285\) for clean plans with contact,
-\(-0.199\) after displacement and \(-0.178\) under command loss.
-Each disturbed trajectory shares its initial state and intended actions
-with its control. Equation~(\ref{eq:roll}) therefore produces exactly
-the same spread for both. Spread can rank some clean forecasts by
-difficulty, but cannot distinguish the two outcomes of a matched plan.
-
+\clearpage
 \section{Adaptive Replanning in Closed Loop}\label{sec:adaptive}
 
 The comparison uses frozen policy pairs trained with seeds 42, 43 and
@@ -1179,14 +1610,26 @@ below the clean interruption cap. The fixed interval selected on
 disturbed validation episodes was two commands. Both decisions
 precede scoring on test starts 9000--9099.
 
+The infinite threshold disables crossings of the scaled residual
+and disagreement limits. The stall rule still tests progress towards
+the goal, which accounts for the remaining clean interruptions.
+Increasing the multiplier can therefore suppress one source of alarms
+while leaving the cost of checking each observation largely unchanged.
+
+The denominator also changes with the threshold. An interruption
+creates another plan within the same 50-command episode. A rate per
+plan measures how often a newly issued sequence is cut short. The
+episode total measures how much extra work the robot performs over
+a fixed duration.
+
+\pagebreak
 \subsection{Matched Outcomes}
 
-Ten controllers, three training seeds, four conditions and 100 starts
-give 12\,000 episodes. In 59 starts the lateral shift caused overlap
-for at least one controller or seed. The paired comparison retains
-\(41\cdot3=123\) shifted trials per method and 300 trials for each
-other condition. The first four columns count successful final holds.
-The last counts any qualifying hold after displacement.
+The 12\,000 episodes cover ten controllers, three seeds, four conditions
+and 100 starts. Overlap excluded 59 starts from the shift comparison,
+leaving 123 shifted trials per method and 300 per other condition.
+The first four columns count final holds. The last counts any qualifying
+hold after displacement.
 
 \begin{center}
 \small
@@ -1211,32 +1654,14 @@ interval of \([-11.38,9.76]\). Against uninterrupted eight-command
 execution, the difference was \(11.38\) points with interval
 \([4.07,20.33]\). Median recovery times conditional on recovery were
 \(900\ms\) for adaptive control, \(680\ms\) for the two-command
-interval and \(580\ms\) for continuous replanning. The exclusions
-limit these estimates to starts valid for every method.
-
-\begin{example}{Two Interruptions with Different Outcomes}
-For policy seed 42 and reset 9004, the shift at observation 18 gave
-\(e_2=39.28\mm\). The age-two scale was \(E_2=4.12\mm\), so
-\(e_2/E_2\simeq9.54>3\). The controller discarded six commands,
-replanned again at observation 20 and finished \(21.88\mm\) from
-the goal. Fixed eight-command execution finished \(38.65\mm\) away.
-
-On reset 9018 the shift occurred at observation 17. The minimum
-interval delayed replacement by one tick. At observation 18 the
-residual reached \(40.83\mm\). Adaptive control finished
-\(115.12\mm\) from the goal, while fixed execution finished
-\(14.03\mm\) away. Detecting displacement does not guarantee that
-the replacement policy can recover.
-\end{example}
+interval and \(580\ms\) for continuous replanning.
 
 \subsection{Detection and Ablations}
 
-The full rule detected 78 of 123 displacements and 158 of 300
-command losses. Among detections the mean delays were \(22.05\ms\)
-and \(79.24\ms\), respectively. The corresponding medians were zero
-and \(80\ms\). Zero denotes an alarm at the first affected observation.
-The table reports detections, shifted final holds, early interruptions
-per clean plan and episodes with an alarm during the three masked frames.
+Mean delays among detected shifts and command losses were \(22.05\ms\)
+and \(79.24\ms\), with medians of zero and \(80\ms\). Zero means detection
+at the first affected observation. Columns count detections, shifted final
+holds, interruptions per clean plan and episodes with a masked-frame alarm.
 
 \begin{center}
 \small
@@ -1262,6 +1687,7 @@ exceeding the \(10\%\) target. Removing the stall trigger reduced the
 test rate to \(0.43\%\), with fewer timely alarms during command loss.
 The ablations use a common threshold without recalibration.
 
+\pagebreak
 \subsection{Deployment Cost}
 
 The closed-loop CPU tests used eight parallel simulation workers.
@@ -1292,6 +1718,32 @@ but required more inference time. The serial replays exclude physics
 and rendering and use recorded inputs. The closed-loop validation
 measurements alone determine eligibility under (\ref{eq:budget}).
 
+\subsection{Where the time goes}
+
+A policy call produces eight commands together. Once the network has
+run, throwing away seven outputs saves little computation. The cost
+of continuous control comes from running the network again at the
+next observation. In contrast, the adaptive controller can use a queued
+command and still need to encode the frame to decide whether that
+command remains appropriate.
+
+A renewal tick combines image processing, action generation and a
+recursive rollout. A monitoring tick can reuse the rollout and compare
+one stored position with the new estimate. The mean episode time sums
+both kinds of work. The tick percentile describes the upper part of
+their combined distribution. If an expensive operation is sufficiently
+rare, the 95th percentile can miss it entirely. A hard deadline requires
+attention to individual overruns as well as this percentile.
+
+Replaying a recorded stream preserves the order of the input frames
+and the opportunities to reuse an encoding. It also removes competition
+with the simulator for CPU time. The replay can measure how long
+the controller takes to process those frames. It cannot establish the
+physical outcome of a changed action, because the next recorded frame
+already reflects the original action. Evaluating a new control decision
+requires returning to the simulator.
+
+\pagebreak
 \subsection{Paired CPU and CUDA Inference}
 
 A separate timing experiment replays the same ordered observations
@@ -1342,6 +1794,15 @@ rendering and physics. They characterize serial deployment latency
 for this workload and do not determine batched training throughput
 or closed-loop success.
 
+Each command here serves a single robot. The next forecast step
+depends on the preceding prediction, so the eight steps cannot be
+processed as eight independent inputs. Small sequential operations
+give a GPU little parallel work per launch. The timing comparison
+includes the resulting overhead but does not isolate its individual
+causes. Running many independent robots together would change the
+amount of parallel work and the time each robot waits for its command.
+
+\pagebreak
 \section{Cost of Sparse Residual Monitoring}\label{sec:efficiency}
 
 The reference rule and its residual-only ablation retain their
@@ -1405,6 +1866,7 @@ The dense single model exceeded that value by \(0.06\ms\) under
 command loss. The sparse single model satisfied either allowance in
 all four conditions.
 
+\pagebreak
 \subsection{Matched Outcomes on Unseen Starts}
 
 The eleven controllers completed \(100\cdot3\cdot4\cdot11=13\,200\)
@@ -1456,6 +1918,14 @@ cost constraint did not yield a recovery advantage. Replay timing
 excludes rendering and physics and cannot replace the serial
 closed-loop measurements used to determine eligibility.
 
+In this experiment the controller could still commit to eight commands.
+A disturbance immediately after a check could persist until the next
+scheduled observation, and a replacement could itself run for another
+eight commands. The later Sparse Adaptive-4 study changes both the
+maximum commitment and the response after an alarm. Its results
+cannot be attributed solely to omitting checks.
+
+\pagebreak
 \section{Recovery from a Lateral Force Pulse}\label{sec:recovery}
 
 \subsection{Physical Intervention}
@@ -1497,14 +1967,6 @@ masked at the end of the episode. The observation at \(\tau-1\)
 supplies the displacement component of \(z_\tau\). No source
 command contributes to the target sequence.
 
-\begin{example}{Handoff at a Scheduled Renewal}
-For a pulse on command 21, the first affected observation is 22.
-If the active plan started at 16 and no alarm occurs, the expert
-takes over at tick 24. Observations 23 and 24 determine its first
-input. The remaining 26 commands supply 26 training examples, of
-which the last seven have fewer than eight valid targets.
-\end{example}
-
 On 480 collection starts the source failed 366 times. The expert
 recovered 329 of those pushes, yielding 9127 corrective labels.
 A distinct set of 60 starts supplied 1078 held-out labels from
@@ -1512,14 +1974,15 @@ A distinct set of 60 starts supplied 1078 held-out labels from
 by the expert within the remaining time.
 
 Each policy retains the original architecture and normalization.
-A fine-tuning batch contains 83 original and 45 corrective examples.
-The continuation control substitutes 45 original examples for the
-corrective examples. Both use 334 updates per epoch for 12 epochs.
+A fine-tuning batch contains 83 original and 45 corrective samples.
+The continuation control substitutes 45 original samples for the
+corrective samples. Both use 334 updates per epoch for 12 epochs.
 Selection minimizes \(0.65L_{\rm original}+0.35L_{\rm correction}\)
 on held-out demonstrations. Mean corrective absolute error across
 three policies fell from \(0.0840\) to \(0.0729\) with the mixture
 and to \(0.0808\) with continued training on the original data.
 
+\pagebreak
 \subsection{Paired Force Trials}
 
 On 12 pilot starts, the dense parent, continuation and recovery
@@ -1569,6 +2032,20 @@ or an active correction after displacement. Continuous replanning
 gave the highest observed post-pulse final success. The dense
 single-model controller had similar measured inference cost.
 
+The continuation control separates two possible explanations for
+a change in performance. Both policies receive additional optimizer
+updates. Only one sees corrective trajectories from failed pushes.
+The comparison with the initial policy combines both effects, while
+the comparison with continuation measures the effect of replacing
+part of the training distribution under the same update schedule.
+
+Sampling failed pushes concentrates supervision on states that the
+original policy found difficult. The robot must still approach the
+block accurately on clean starts. Reporting both conditions exposes
+the cost of shifting training effort towards correction. The pulse
+score alone would hide the loss on clean starts.
+
+\pagebreak
 \section{Iterative Corrective Imitation}\label{sec:aggregation}
 
 \subsection{Expert Reference and Failure Attribution}
@@ -1590,30 +2067,42 @@ only.
 
 \subsection{Goal-Aligned Inputs and Actions}
 
-Let \(d_t=(g-\tilde b_t)/\|g-\tilde b_t\|_2\), with the denominator
-floored at \(10^{-7}\) metres. Define the rotation and offset
+The gripper must approach the block from behind relative to the
+goal. Expressing both the offset and the command in this local frame
+allows the same longitudinal correction to describe pushes in different
+table directions. With \(v=g-\tilde b_t\) and \(u=v/\max(\|v\|_2,10^{-7}\,\mathrm{m})\), define
 \[
- R_t=\begin{bmatrix}d_x&d_y\\-d_y&d_x\end{bmatrix},\qquad
- (a_t,l_t)^\top=R_t(p_{t,xy}-\tilde b_t).
+ R_t=\begin{bmatrix}u_x&u_y\\-u_y&u_x\end{bmatrix},\qquad
+ (r_\parallel,r_\perp)^\top=R_t(p_{t,xy}-\tilde b_t).
 \]
-The input contains the goal distance, \(a_t,l_t,p_{t,z}\), distance
-to the approach point, \(|l_t|\), horizontal gripper distance and
-the five components of \(q_t-q_{t-1}\), with planar increments
-expressed in this frame. The approach point is \(70\mm\) behind
-the block. The eight action targets use the frame at the start of
-the plan. The inverse mapping rotates the predicted planar commands
-back into table coordinates. Action components are clipped to
-\([-1,1]\) after each transformation. This projection can lose
-magnitude. For a diagonal goal, the command \((1,1)\) returns as
-\((1/\sqrt{2},1/\sqrt{2})\) after clipping and inverse rotation.
-Clipping affects 8,002 of 249,805 valid mixed-training targets.
-The planar basis vanishes at zero estimated goal distance.
+The first coordinate measures gripper offset along the push direction.
+A negative value places the gripper behind the estimated block.
+The second is a signed lateral offset. Its sign determines the
+direction of a centring correction. The input contains the goal
+distance, \(r_\parallel,r_\perp,p_{t,z}\), distance to the approach
+point \(70\mm\) behind the block, \(|r_\perp|\), horizontal gripper
+distance and the five components of \(q_t-q_{t-1}\) with planar
+increments expressed in this frame.
+
+All eight targets use the axes at plan issue. Updating the axes at each
+future step would require block positions that are still unknown when
+the policy runs. The controller applies \(R_t^\top\) to return planar
+commands to table coordinates. Above the distance floor the rows are
+orthonormal, so this transpose inverts the rotation and preserves length.
+Below the floor the rows shrink and at zero distance both vanish.
+
+Component limits introduce a separate effect. A rotation preserves a
+circle but can carry a vector outside the axis-aligned square
+\([-1,1]^2\). Clipping after each transformation loses information
+that applying the transpose cannot restore. Clipping affects 8,002
+of 249,805 valid mixed-training targets.
 
 The longer history adds five components of \(q_{t-1}-q_{t-4}\)
 expressed in the same frame. For negative indices \(q_t=q_0\).
 The first layer gains \(5\cdot128=640\) weights. Both variants use
 the same two hidden layers, encoder and aggregate training samples.
 
+\pagebreak
 \subsection{Aggregation of Expert Queries}
 
 In round \(i\), let \(\pi_{i-1}\) control the robot until a sampled
@@ -1638,13 +2127,17 @@ the loss per start is
       \frac{\sum_{j=0}^7 m_{tj}\ell_{tj}}{\sum_{j=0}^7 m_{tj}} .
 \]
 
-\begin{example}{Labels Across a Handoff}
-If \(h=23\), the observation at tick 22 has only one valid target.
-The expert command at tick 23 depends on the learner's last action.
-The observation at tick 23 has eight valid targets. A start at
-tick 47 has three. In 576 mixed trajectories, 16\,181 commands
-came from the learner and 12\,619 from the expert.
-\end{example}
+If \(m=\sum_j m_{tj}\) targets are valid, the first has weight
+\(1/2+1/(2m)\) and each later valid target has weight \(1/(2m)\).
+Before handoff the full weight therefore falls on the action that
+would correct the learner's current state. After handoff the first
+command still receives the largest weight because every execution
+schedule uses it. Later commands matter only if the plan survives.
+
+The mask also prevents the episode boundary from changing the total
+weight assigned to a start. Normalizing by eight throughout would
+weaken the contribution of the last few observations, precisely where
+small corrections can determine whether the final hold is maintained.
 
 A matched control executes the expert throughout, retaining the
 same handoff masks and optimizer schedule. The history comparison
@@ -1652,8 +2145,7 @@ uses identical learner states and expert labels for both networks.
 
 \subsection{Shortening the Commitment After an Alarm}
 
-A four-command execution cap requires forecasts at ages one through
-three. At age four a new observation already starts a plan. At
+The original Adaptive-4 checks ages one through three. At age four a new observation already starts a plan. At
 the first crossing \(e_j>\lambda E_j^{(1)}\), the controller
 discards the queued suffix and replans at each of the next eight
 ticks, including the alarm tick. It then resumes four-command
@@ -1661,11 +2153,12 @@ execution. During continuous control no pending sequence needs
 monitoring. The controller suspends forecasting while retaining
 the current image at every tick. The detector uses the frozen
 scales of model 101 and \(\lambda=3\). The scales were calibrated
-on an earlier policy. The final adaptive controller has 172,255
+on an earlier policy. This original Adaptive-4 controller has 172,255
 parameters. The eight-command variant begins checks at age two,
 forecasts eight steps and resumes a normal plan immediately after an
 alarm. These schedules change multiple factors together.
 
+\pagebreak
 \subsection{Matched Evaluation of the Aggregated Policies}
 
 After validation on 16 starts, each learned controller executed
@@ -1728,6 +2221,125 @@ The data establish no adaptive advantage over this cheaper schedule.
 The fastest successful response and final success are distinct outcomes.
 Serial replay excludes camera acquisition and physical command dispatch.
 
+\pagebreak
+\section{Sparse Adaptive-4 on Frozen Policies}\label{sec:frozen}
+
+The final experiment held the visual encoder, three goal-aligned
+round-three policies and forward model 101 fixed. The question was
+whether a prediction error identifies a useful time to spend extra
+policy calls. Section~\ref{sec:sparse} defines the execution rule.
+
+\subsection{Calibration on the deployed policies}
+
+A new policy changes the distribution of approach speeds, contacts
+and intended commands. The same forward model can therefore have
+different errors on clean pushes. On resets 23000--23047, Fixed-4 ran
+without interruptions. This supplies later observations even for plans
+that would have triggered an early alarm. For each policy and age,
+the threshold was the 99th percentile of clean planar errors with a
+\(1\mm\) floor. In seed order 42, 43 and 44 the age-one thresholds
+were \(8.56,8.63,11.08\mm\) and the age-three thresholds were
+\(22.46,23.61,22.47\mm\).
+
+A percentile controls the reference tail at one age. A plan offers
+multiple chances to cross a threshold, and an interruption changes
+future observations. Validation therefore measured alarms in closed
+loop on separate resets 24000--24023. Among multipliers 0.8, 1 and
+1.3, the selection rule maximized pulse holds subject to at least
+\(90\%\) clean holds and at most two alarms per 100 clean plans.
+The selected multiplier of one gave 68/72 clean holds, 65/72 pulse
+holds and 1.80 alarms per 100 clean plans.
+
+\subsection{Which decisions matter?}
+
+All schedules were frozen before evaluation on resets 25000--25099. A simulated trajectory could be reused across schedules
+only when the reset, fit and condition agreed and all 50 commands
+matched exactly. Of 9,000 records, 4,511 required simulation and
+4,489 met the reuse criterion.
+
+Each schedule faced 300 trials per condition.
+With checks at ages one through three, shortening the cap from eight
+to four commands raised pulse holds from 208 to 272. Keeping the
+four-command cap but replacing the eight-tick response with a single
+immediate replan reduced holds to 243. A fresh plan can become stale
+while the block is still moving after the pulse.
+
+Omitting the age-two check gave 276 holds. The paired change of
+\(+1.3\) percentage points had a 95\% interval of \([-0.3,3.3]\).
+The main measured benefit of skipping this check was lower inference
+cost, from \(26.59\ms\) to \(22.92\ms\) per pulse episode.
+
+The single-age schedules help distinguish early warning from continued
+observation. Checking only at age one gave 259 pulse holds. Checking
+only at age three gave 252. A disturbance between the first and third
+observations cannot influence the first residual, while waiting until
+age three leaves less time for a correction. With both checks active,
+212 of 300 pulse trials produced an alarm within the first four
+affected observations. This count measures how often the controller
+reacted promptly. Its relation to task success requires a separate
+analysis.
+
+\pagebreak
+\subsection{Disturbance detection and final success}
+
+To separate detection from the consequences of acting on an alarm,
+the detector was scored on fixed four-command trajectories. At each eligible check the planar residual was divided by its
+age-specific threshold. The trial score was the largest such ratio
+in the first four affected observations or the corresponding clean
+window. This window requires knowledge of the pulse time and
+was used only for evaluation.
+
+The area under the receiver operating characteristic curve measures
+how often a randomly chosen positive trial scores above a negative
+one, counting ties at half weight. The score separated pulse from clean
+trials well (0.979, 95\% interval \([0.964,0.990]\)). Among pulse
+trials it ranked failures above successes only weakly (0.550,
+95\% interval \([0.462,0.640]\)). It flagged 64 of 81 failures and 161 of
+219 successes. A large deviation can leave the block within reach.
+Of the 276 sparse pulse holds, 198 had a timely alarm and 51 had no
+alarm at all. The final hold count alone cannot identify how many
+pushes an alarm saved.
+
+\subsection{Independent replication}
+
+Resets 26000--26099 used unchanged thresholds. A clock-based control
+replanned every three ticks except on ticks 16--34, when it replanned
+continuously. It knew the possible disturbance window and followed
+the same schedule on clean trials. Times are mean CPU inference per
+pulse episode in milliseconds. Each success column contains 300 trials.
+
+\begin{center}
+\small
+\begin{tabular}{lrrr}
+\toprule
+Schedule & Clean holds & Pulse holds & CPU time\\
+\midrule
+Sparse Adaptive-4 & 285 & 276 & 27.91\\
+Fixed-2 & 288 & 275 & 30.32\\
+Continuous & 297 & 282 & 38.28\\
+Clock-based & 290 & 273 & 27.93\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The clock schedule tests whether spending computation near the event
+is sufficient without inspecting a residual. Its access to the timing
+range is an advantage specific to this protocol. The trial does not
+measure how the same clock would perform with an unknown event time.
+
+Against Fixed-2 the pulse difference fell from \(+4.3\) points in the
+first evaluation to \(+0.3\) points here. The paired 95\% interval
+from 10,000 whole-reset resamples was \([-3.3,4.0]\) points. Sparse
+used \(8.0\%\) less CPU time than Fixed-2. At nearly identical mean
+cost to the clock schedule, its advantage was \(1.0\) point with
+interval \([-4.0,5.7]\). Neither superiority nor equivalence in
+success is established. The cost reduction relative to Fixed-2
+appeared in both evaluations, but the first evaluation's success
+advantage did not replicate. The evidence supports a saving in
+inference time on this workload. It leaves open whether the residual
+selects better moments for intervention than a simple timing rule.
+
+\pagebreak
 \section{Computational Requirements}
 
 The GPU benchmarks for the encoder and policies used an AMD Ryzen 7 6800H, approximately 14 GiB of
@@ -1736,18 +2348,6 @@ used PyTorch 2.11.0 with CUDA 12.8 and took 83.96 seconds, including
 validation and checkpoint writes. Peak PyTorch allocation was
 78.23 MiB and peak reserved memory was 92.00 MiB. The two numbers
 overlap and exclude memory used outside the PyTorch allocator.
-
-\begin{example}{Storage of Training Images}
-For 700 episodes the uncompressed image array occupies
-\[
- 700\cdot51\cdot64\cdot64\cdot3
- =438\,681\,600\ \text{bytes}\simeq418.4\ \text{MiB}.
-\]
-The 183\,017 single-precision weights occupy about \(0.70\) MiB.
-Activations, optimizer state, simulator buffers and the runtime are
-additional. Storing each image once and caching its estimated coordinates
-avoids replicating the image in overlapping action windows.
-\end{example}
 
 The forward models were fitted and timed separately with one
 PyTorch CPU thread. Encoding and caching the training and validation
@@ -1764,12 +2364,36 @@ These measurements exclude rendering, encoding, policy inference
 and simulation. The historical standalone forecast timings retain only
 summary statistics. Individual samples are available only for new runs.
 
+\subsection{Cost of the final execution schedule}
+
+In the first frozen-policy evaluation, separate timings for the
+original Adaptive-4 on disturbed episodes averaged \(20.54\ms\) for
+perception, \(4.04\ms\) for action generation, \(2.61\ms\) for prediction
+and \(0.49\ms\) for residual checks. The cost of comparing two positions
+is small. Obtaining the observed position requires an image encoding,
+which dominated this workload. Sparse monitoring reduced the mean
+number of encoded frames from 50 to 39.9 per pulse episode.
+
+Timing used the first 16 starts across all three fits, one warmed CPU
+thread and two replay passes in randomized then reversed order.
+Component measurements and whole-controller replays were timed
+separately. Absolute times varied between evaluations, so the cost
+comparisons pair schedules within each run.
+
+The reported times precede the removal of forecasts beyond the last
+reachable check. Full simulations with the production schedule
+reproduced all 60,000 recorded sparse commands and all 1,200 outcomes
+across both evaluations. This verifies the decisions on those traces.
+The timing data give no separate estimate of the saving from terminal
+forecast trimming.
+
 Training time measures a different workload from online inference.
 The relevant quantity for control is the time between receiving an
 observation and issuing a command. An interruption rule is useful
 under the objective in (\ref{eq:budget}) only if it improves recovery
 within the specified cost and latency limits.
 
+\pagebreak
 \begin{thebibliography}{9}
 \bibitem{act} T. Z. Zhao et al.
 \emph{Learning Fine-Grained Bimanual Manipulation with Low-Cost Hardware}.
