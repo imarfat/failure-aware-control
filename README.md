@@ -33,15 +33,6 @@
   <em>Nominal execution, successful recovery and unsuccessful recovery. Orange arrows show the applied force in slow motion. Blue segments mark continuous replanning.</em>
 </p>
 
-<details>
-<summary>Replay details and comparisons with Fixed-2</summary>
-
-Success requires the block to stay on the table and finish within 30 mm of the goal for the last five observations. The nominal run uses replication reset 26082 and policy seed 43. In the unsuccessful recovery (reset 26007, seed 42), the block finished 51 mm from the goal, outside the 30 mm tolerance. The successful recovery uses reset 26073 and seed 43, selected for its visible lateral displacement. Both disturbed trials apply a 50 N pulse for 40 ms.
-
-Separate side-by-side comparisons with Fixed-2 show [unsuccessful recovery](docs/sparse-adaptive-4/pulse-loss.gif) on reset 26007 and [successful recovery](docs/sparse-adaptive-4/pulse-gain.gif) on reset 26003 with policy seed 43.
-
-</details>
-
 ## Quick Start
 
 ### Requirements
@@ -111,7 +102,7 @@ The learned controller receives no ground-truth block coordinates during executi
 
 ## Benchmarks
 
-The independent replication used 100 held-out starting configurations and three policy training seeds, giving **300 episodes per controller and condition**. Disturbed episodes included a 50 N lateral pulse lasting 40 ms. All controllers used the same frozen policy for each seed.
+The independent replication used 100 held-out starting configurations and three policy training seeds, giving **300 episodes per controller and condition**. Disturbed episodes included a 50 N lateral pulse lasting 40 ms. All controllers used the same frozen policy for each seed. Success requires the block to stay on the table and finish within 30 mm of the goal for the last five observations.
 
 | Controller | Clean success | Disturbed success | CPU inference |
 |---|---:|---:|---:|
